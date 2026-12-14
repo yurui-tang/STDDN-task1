@@ -17,6 +17,31 @@ from single_frame import heading
 from utils.utils import post_process
 
 
+class CenteredSampler(FactoredSampler):
+    """Apply exactly the STDDN personal-history transform on scheduled cache writes."""
+
+    def __init__(self, diffusion, gate, stop, period):
+        super().__init__(diffusion, refresh=gate)
+        self.stop, self.period = stop, period
+
+    def __call__(self, context, *args, **kwargs):
+        from interval_v7 import history_position
+
+        t = self.refresh.i
+        if t in self.refresh.clock:
+            h = history_position(
+                context[4],
+                context[0][..., 2:4],
+                t,
+                self.stop,
+                self.period,
+                0,
+                self.refresh.dt,
+            )
+            context = (*context[:4], h, *context[5:])
+        return super().__call__(context, *args, **kwargs)
+
+
 class Refresh:
     def __init__(self, d, cfg, start, mode, period=24):
         active = d.mask_p.bool()
@@ -108,12 +133,20 @@ def main(a):
         controls = ["fixed", "graph24", "graph_budget"]
         n = (a.seed - 777) % len(controls)
         methods = ["full"] + controls[n:] + controls[:n]
+    if a.centered:
+        if not a.confirm:
+            raise ValueError("use --extended --confirm --weights multi300 for V7")
+        report["files"]["interval_v7.py"] = sha("interval_v7.py")
+        controls = ["fixed", "center", "graph24"]
+        methods = ["full"] + controls[n:] + controls[:n]
+        paired = {}
     for method in methods:
         model.get_heading_direction = (
             heading if a.extended and method != "heading_control" else original_heading
         )
         period = 4 if method in ("fixed4", "graph4") else 24
         clock = {
+            "center": "fixed",
             "fixed4": "fixed",
             "graph4": "fixed",
             "graph24": "fixed",
@@ -130,9 +163,16 @@ def main(a):
                 if method in ("full", "heading_control")
                 else Refresh(batch, cfg, start, clock, period)
             )
-            model.diffusion.sample = FactoredSampler(
-                model.diffusion, refresh=gate, fresh_history=method.startswith("graph")
-            )
+            if method == "center":
+                model.diffusion.sample = CenteredSampler(
+                    model.diffusion, gate, stop, period
+                )
+            else:
+                model.diffusion.sample = FactoredSampler(
+                    model.diffusion,
+                    refresh=gate,
+                    fresh_history=method.startswith("graph"),
+                )
             pred, _, _ = model.generate_multistep_geo(
                 batch, t_start=start, load_model=False
             )
@@ -177,8 +217,27 @@ def main(a):
             print("TRANSFER", row, flush=True)
             if gate is not None:
                 row["refresh_frames"] = gate.frames
+            if a.centered:
+                paired[method] = (mask, filled)
             report["samples"].append(row)
-            out.write_text(json.dumps(report, allow_nan=False) + "\n")
+            if not a.centered:
+                out.write_text(json.dumps(report, allow_nan=False) + "\n")
+    if a.centered:
+        assert len(paired) == 4
+        common = valid.clone()
+        for mask, _ in paired.values():
+            common &= mask
+        assert common.any()
+        for row in report["samples"]:
+            _, filled = paired[row["method"]]
+            row.update(
+                common_n=int(common.sum()),
+                common_mae=float((filled - d.position).norm(dim=-1)[common].mean()),
+                common_shift=float((filled - ref).norm(dim=-1)[common].mean()),
+            )
+        report["rng_verified"] = True
+        with out.open("x") as f:
+            f.write(json.dumps(report, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":
@@ -189,4 +248,5 @@ if __name__ == "__main__":
     p.add_argument("--extended", action="store_true")
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--seed", type=int, default=777)
+    p.add_argument("--centered", action="store_true")
     main(p.parse_args())
