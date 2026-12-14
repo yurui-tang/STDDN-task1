@@ -1,0 +1,33 @@
+# Python caches and local outputs
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Datasets, checkpoints, generated caches, and experiment outputs
+/data/
+data_origin/
+dataset_built/
+experiments/
+outputs/
+results/
+*.pth
+*.pt
+*.pkl
+*.npy
+*.npz
+*.h5
+*.hdf5
+
+# Local environments and editor files
+.venv/
+env/
+.env
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
