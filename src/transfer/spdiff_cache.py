@@ -1,0 +1,86 @@
+"""SPDiff inference bridge for the two released denoisers (batch-one physical rollout)."""
+import torch
+
+
+class FactoredSampler:
+    """Reuse history and compute conditional graph features for every beta in a batch.
+    The reverse chain and its random draws remain sequential. No cross-call state.
+    """
+
+    def __init__(self, diffusion, mode="batched"):
+        self.diffusion = diffusion
+        self.mode = mode
+        assert mode in ("batched", "history", "serial")
+
+    def __call__(
+        self,
+        context,
+        curr=None,
+        bestof=True,
+        point_dim=2,
+        timestep=0.08,
+        ret_traj=False,
+    ):
+        model = self.diffusion
+        net = model.net
+        if torch.is_grad_enabled() or model.training or net.training:
+            raise RuntimeError("This sampler requires eval and disabled gradients")
+        if context[0].shape[0] != 1 or ret_traj or point_dim != 2:
+            raise ValueError(
+                "Expected one scene and final two-dimensional accelerations"
+            )
+        gc = (
+            net.__class__.__name__
+            == "Diffuser_ped_inter_geometric_cond_w_obs_w_history"
+        )
+        if (
+            not gc
+            and net.__class__.__name__ != "Diffuser_ped_inter_geometric_cond_w_history"
+        ):
+            raise TypeError(type(net))
+        sched = model.var_sched
+        k, n = sched.num_steps, context[0].size(1)
+        x = (torch.randn if bestof else torch.zeros)((1, n, 2)).to(context[0].device)
+
+        def tile(z):
+            return z.expand(k, *z.shape[1:])
+
+        h = net.dropout1(net.relu1(net.history_encoder(context[4])))
+        _, (h, _) = net.history_LSTM(h.flatten(0, 1))
+        h = net.lstm_output(h.reshape(1, n, -1))
+        sf = context[2]
+        mag = sf[..., :2].norm(dim=-1, keepdim=True)
+        direction = sf[..., :2] / torch.where(mag == 0, 0.1, mag)
+        force = (sf[..., -1:] * direction - sf[..., 2:4]) / net.tau
+        beta = sched.betas[1:].view(k, 1, 1).expand(-1, n, 1)
+        time = torch.cat([beta, beta.sin(), beta.cos()], -1)
+
+        def encode(emb, expand):
+            get = tile if expand else lambda z: z
+            ped = net.egnn([get(context[i]) for i in (0, 1, 3)], emb)
+            pieces = [get(h), ped] if gc else [ped, get(h)]
+            if gc and net.has_obstacles:
+                pieces.append(
+                    net.egnn_obs([get(context[i]) for i in (0, 5, 7, 6)], emb)
+                )
+            return torch.cat(pieces, -1)
+
+        if self.mode == "batched":
+            features = encode(time, True)
+        for t in range(k, 0, -1):
+            z = torch.randn_like(x) if t > 1 else torch.zeros_like(x)
+            emb = time[t - 1 : t]
+            ctx = features[t - 1 : t] if self.mode == "batched" else encode(emb, False)
+            dynamic = net.dropout_in(net.relu(net.input_embedding_layer_spatial(x)))
+            pred = (
+                net.decode_ped1(
+                    net.relu2(net.concat_ped1(torch.cat((ctx, dynamic, emb), -1)))
+                )
+                + force
+            )
+            mean, var = model.p_mean_variance(pred, x, t)
+            prev = x
+            x = mean + var.sqrt() * z
+            if self.mode == "history":
+                prev.cpu()  # retain upstream transfer for this control
+        return x.squeeze()
