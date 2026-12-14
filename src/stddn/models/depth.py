@@ -50,6 +50,18 @@ class Decoder:
         return net.decode_ped1(net.relu2(hidden)) + goal
 
 
+def history_context(net, cached, history):
+    """Re-encode only the temporal branch. Preserve the backbone-specific order."""
+    h = net.relu1(net.history_encoder(history))
+    _, (last, _) = net.history_LSTM(h.flatten(0, 1))
+    fresh = net.lstm_output(last.view(*h.shape[:2], -1))
+    if len(cached) == 3:
+        return torch.cat((cached[0], fresh), -1)
+    if len(cached) == 4:
+        return torch.cat([fresh, cached[1]] + ([] if cached[2] is None else [cached[2]]), -1)
+    raise ValueError('Unsupported context layout')
+
+
 def simulate_depth(model, data, start):
     from models.st_model import (_model_destination_acceleration as force,
                                  _new_pedestrian_flags, _refresh_target_geometry)
@@ -118,6 +130,11 @@ def simulate_depth(model, data, start):
     graph = None
     check_frames = []
     refresh_frames = []
+    spatial_frames = []
+    history_frames = []
+    drift_scores = []
+    encoded = None
+    branch = getattr(cfg, 'branch_policy', 'joint')
     for t in range(start, terminal):
         if t == start or t % controller.risk_check_interval == 0:
             check_frames.append(t)
@@ -127,20 +144,39 @@ def simulate_depth(model, data, start):
                                                                entry[:, t], geom[3], geom[4])
             if refresh:
                 refresh_frames.append(t)
-                sources = controller.source_closure(mask, geom[3], geom[4], controller.dependency_layers)
-                *geom, _ = _refresh_target_geometry(ped, p, v, a, dst, data.obstacles, sources, *geom, cfg)
                 # Reconstruct the last H states once per refresh instead of shifting H at every tick.
                 k = min(t-start, length)
                 history = trace[:, t-k+1:t+1, :, :6].transpose(1, 2)
                 if k < length:
                     history = torch.cat((hist0[..., k:, :], history), dim=-2)
                 history = history.masked_fill(history.isnan(), 0.)
-                context = (torch.cat((p,v,a), -1), geom[4], sf, geom[3], history,
-                           data.obstacles, geom[5], geom[6])
-                encoded = model.pre_model.encode_cached_context(a, beta, context, time_emb=time)
-                decoder.refresh(encoded[-1])
-                count = int(mask.sum())
-                # Preserve the archived reference's goal-force bookkeeping in the control arm.
+                # The outer risk clock creates update opportunities. Branch ages are independent.
+                full = (branch == 'joint' or encoded is None or
+                        t - spatial_frames[-1] >= 2 * controller.max_cache_age or
+                        (len(refresh_frames) > 2 and spatial_frames[-1] < refresh_frames[-2]))
+                if not full and branch != 'skip':
+                    # Counterfactual decoder response: only the history changes, same x and graph.
+                    old = decoder(a, goal) if branch == 'guard' else None
+                    temporal = history_context(model.pre_model, encoded, history)
+                    history_frames.append(t)
+                    decoder.refresh(temporal)
+                    if branch == 'guard':
+                        delta = torch.linalg.vector_norm(decoder(a, goal) - old, dim=-1)
+                        h = controller.risk_check_interval
+                        score = delta.masked_fill(~mask, 0.).amax() * (0.5 * data.time_unit**2 * h * (h+1))
+                        drift_scores.append(float(score))
+                        full = not drift_scores[-1] <= cfg.branch_budget
+                if full:
+                    spatial_frames.append(t)
+                    curr = torch.cat((p, v, a), -1)
+                    sources = controller.source_closure(mask, geom[3], geom[4], controller.dependency_layers)
+                    *geom, _ = _refresh_target_geometry(ped, p, v, a, dst, data.obstacles, sources, *geom, cfg)
+                    context = (curr, geom[4], sf, geom[3], history, data.obstacles, geom[5], geom[6])
+                    encoded = model.pre_model.encode_cached_context(a, beta, context, time_emb=time)
+                    history_frames.append(t)
+                    decoder.refresh(encoded[-1])
+                count = int(mask.sum()) if full else 0
+                # This tracks outer opportunities only. Count actual branch calls below.
                 controller.record_refresh(t, p, v, a, mask, count, count*geom[3].size(-1),
                                           neigh_index=geom[3], neigh_mask=geom[4])
         if cfg.graph_rollout and t > start + 2:
@@ -161,6 +197,11 @@ def simulate_depth(model, data, start):
     controller.stats.total_steps = terminal-start
     model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
                                     graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
+    stats = model.last_refresh_stats
+    stats.update(branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,
+                 model_calls=len(spatial_frames), history_calls=len(history_frames),
+                 outer_opportunities=len(refresh_frames), drift_scores=drift_scores,
+                 branch_budget=cfg.branch_budget if branch == 'guard' else None)
     dst0 = data.destination.squeeze(0)
     return (RawData(pos[0], vel[0], acc[0], dst0, dst0, data.obstacles[0], valid[0].float(),
                     meta_data=data.meta_data), dest_force, ped_force)

@@ -18,7 +18,8 @@ RISK = json.loads(Path('configs/original_risk.json').read_text())
 POLICIES = {'baseline': 'baseline', 'paper': 'paper_feature_sparse', 'risk': RISK['policy']}
 
 
-FAST = ('eager', 'split', 'graph', 'graph_split')
+BRANCH = {'skip': 'skip', 'temporal': 'temporal', 'guard': 'guard', 'guard_tight': 'guard'}
+FAST = ('eager', 'split', 'graph', 'graph_split', *BRANCH)
 POLICIES.update({name: RISK['policy'] for name in FAST})
 
 
@@ -30,7 +31,9 @@ def config_for(dataset, method):
                        0.5, RISK['safety_risk_weight'])
     cfg.depth_rollout = method in FAST
     cfg.split_decoder = method in ('split', 'graph_split')
-    cfg.graph_rollout = method in ('graph', 'graph_split')
+    cfg.graph_rollout = method in ('graph', 'graph_split', *BRANCH)
+    cfg.branch_policy = BRANCH.get(method, 'joint')
+    cfg.branch_budget = 0.05 if method == 'guard_tight' else cfg.position_error_budget
     cfg.rebuild_dataset = False
     return cfg
 
