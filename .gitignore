@@ -31,3 +31,10 @@ env/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Temporary source comparison generated during recovery
+_compare_efficiency_source/
+
+# Keep measured experiment logs under the evidence directory
+!docs/measured_results/
+!docs/measured_results/*.log

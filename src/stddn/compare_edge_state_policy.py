@@ -33,6 +33,7 @@ def build_config(
     topology_turnover_threshold: float = 0.5,
     topology_patience: int = 2,
     check_interval: int = 1,
+    rebuild_on_topology: bool = True,
 ) -> EasyDict:
     with open(Path("configs") / f"{dataset}.yaml", encoding="utf-8") as handle:
         config = yaml.safe_load(handle)
@@ -59,13 +60,16 @@ def build_config(
                 "interaction_state_topology_patience": topology_patience,
                 "interaction_state_check_interval": check_interval,
                 "interaction_state_risk_fraction": risk_fraction,
+                "interaction_state_dependency_layers": 2,
+                "interaction_state_local_refresh": policy == "learned_edge_interaction_state_local",
+                "interaction_state_rebuild_on_topology": rebuild_on_topology,
             }
         )
     return EasyDict(config)
 
 
 def run_one(args: argparse.Namespace, policy: str) -> dict:
-    checkpoint = args.checkpoint if policy == "learned_edge_interaction_state" else None
+    checkpoint = args.checkpoint if policy in {"learned_edge_interaction_state", "learned_edge_interaction_state_local"} else None
     trainer = Trainer(
         build_config(
             args.dataset,
@@ -77,6 +81,7 @@ def run_one(args: argparse.Namespace, policy: str) -> dict:
             getattr(args, "topology_turnover_threshold", 0.5),
             getattr(args, "topology_patience", 2),
             getattr(args, "check_interval", 1),
+            not bool(getattr(args, "disable_topology_refresh", False)),
         )
     )
     trainer.model.eval()
@@ -124,6 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("--topology-turnover-threshold", type=float, default=0.5)
     parser.add_argument("--topology-patience", type=int, default=2)
     parser.add_argument("--check-interval", type=int, default=1)
+    parser.add_argument("--disable-topology-refresh", action="store_true")
     parser.add_argument("--seed", type=int, default=777)
     args = parser.parse_args()
     torch.manual_seed(args.seed)
@@ -132,5 +138,6 @@ if __name__ == "__main__":
     results = [
         run_one(args, "baseline"),
         run_one(args, "learned_edge_interaction_state"),
+        run_one(args, "learned_edge_interaction_state_local"),
     ]
     print(json.dumps({"dataset": args.dataset, "results": results}, ensure_ascii=False, indent=2))

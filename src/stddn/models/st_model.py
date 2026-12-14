@@ -57,6 +57,43 @@ def _new_pedestrian_flags(data):
     return (active & ~previous).long()
 
 
+
+def _merge_edge_cached_context(cached_context, refreshed_context, target_local, target_mask):
+    """Merge locally re-encoded interaction context rows into the full cache."""
+    if cached_context is None:
+        return refreshed_context
+    if len(cached_context) == 4:
+        merged = [value.clone() if value is not None else None for value in cached_context]
+        for index in range(3):
+            if merged[index] is not None and refreshed_context[index] is not None:
+                merged[index][:, target_mask[0], ...] = refreshed_context[index][:, target_local, ...]
+        merged[3] = torch.cat((merged[0], merged[1], merged[2]), dim=-1)
+        return tuple(merged)
+    merged = [value.clone() if value is not None else None for value in cached_context]
+    for index in range(min(len(merged), len(refreshed_context))):
+        if merged[index] is not None and refreshed_context[index] is not None:
+            merged[index][:, target_mask[0], ...] = refreshed_context[index][:, target_local, ...]
+    if len(merged) >= 3:
+        merged[2] = torch.cat((merged[0], merged[1]), dim=-1)
+    return tuple(merged)
+
+
+def _local_encode_edge_context(
+    pre_model, x, beta, full_context, target_mask, layers, time_emb=None
+):
+    """Re-encode only the dependency-closed subgraph for selected targets."""
+    inputs = build_local_inputs(x, beta, full_context, target_mask, layers)
+    if inputs is None:
+        return None, 0, 0, None
+    local_x, local_beta, local_context, target_local, source = inputs
+    local_time_emb = None if time_emb is None else time_emb[:, source, ...]
+    refreshed = pre_model.encode_cached_context(
+        local_x, local_beta, local_context, time_emb=local_time_emb
+    )
+    source_count = int(source.numel())
+    local_edges = int(local_context[3].shape[-1] * source_count)
+    return refreshed, source_count, local_edges, target_local
+
 def _refresh_target_geometry(
     ped, p_cur, v_cur, a_cur, dest_cur, obstacles, target_mask,
     ped_features, obs_features, dest_features, near_ped_idx,
@@ -721,7 +758,10 @@ class CoupledModel(nn.Module):
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
         target_policy = _is_target_policy(self.config)
-        learned_edge_policy = getattr(self.config, "refresh_policy", "") == "learned_edge_interaction_state"
+        learned_edge_policy = getattr(self.config, "refresh_policy", "") in {
+            "learned_edge_interaction_state",
+            "learned_edge_interaction_state_local",
+        }
         safe_target_policy = getattr(self.config, "refresh_policy", "") in {"target_adaptive_safe", "error_budget_feature_sparse"}
         feature_cache_policy = getattr(self.config, "refresh_policy", "") in {
             "paper_feature_sparse", "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode",
@@ -741,7 +781,11 @@ class CoupledModel(nn.Module):
         edge_policy_stats = None
         if learned_edge_policy:
             edge_policy_stats = {
-                "policy": "learned_edge_interaction_state",
+                "policy": (
+                    "learned_edge_interaction_state_local"
+                    if bool(getattr(self.config, "interaction_state_local_refresh", False))
+                    else "learned_edge_interaction_state"
+                ),
                 "total_steps": 0,
                 "active_agent_steps": 0,
                 "full_refresh_steps": 0,
@@ -766,6 +810,11 @@ class CoupledModel(nn.Module):
                 "edge_check_steps": 0,
                 "skipped_check_steps": 0,
                 "initial_refresh_steps": 0,
+                "local_refresh_steps": 0,
+                "local_refresh_targets": 0,
+                "local_refresh_sources": 0,
+                "local_refresh_edges": 0,
+                "global_refresh_steps": 0,
             }
         if target_policy:
             refresh_controller = TargetRefreshController.from_config(self.config, device=p_cur.device)
@@ -925,6 +974,8 @@ class CoupledModel(nn.Module):
                             topology_candidate = presence_changed | (
                                 topology_turnover >= turnover_threshold
                             )
+                            if not bool(getattr(args, "interaction_state_rebuild_on_topology", True)):
+                                topology_candidate = torch.zeros_like(topology_candidate)
                             topology_patience = max(
                                 1,
                                 int(getattr(args, "interaction_state_topology_patience", 2)),
@@ -998,24 +1049,67 @@ class CoupledModel(nn.Module):
                                 edge_policy_stats["age_refresh_steps"] += 1
                             edge_policy_stats["age_refresh_agents"] += int(age_trigger.sum().item())
                             if refresh_now:
-                                cached_context = self.pre_model.encode_cached_context(
-                                    a_cur, beta, full_context, time_emb=feature_time_emb
+                                use_local_refresh = bool(
+                                    getattr(args, "interaction_state_local_refresh", False)
                                 )
-                                cached_context = tuple(
-                                    value.detach() if value is not None else None
-                                    for value in cached_context
-                                )
-                                cached_interaction = (
-                                    cached_context[1] if len(cached_context) == 4 else cached_context[0]
-                                )
-                                cached_interaction_index = near_ped_idx.detach().clone()
-                                cached_interaction_mask = neigh_ped_mask.detach().clone()
-                                interaction_state_age = torch.where(
-                                    active_mask, torch.zeros_like(interaction_state_age), interaction_state_age
-                                )
-                                topology_change_streak = torch.zeros_like(topology_change_streak)
-                                edge_policy_stats["full_refresh_steps"] += 1
-                                edge_policy_stats["full_refresh_agents"] += int(active_mask.sum().item())
+                                if use_local_refresh:
+                                    dependency_layers = max(
+                                        1, int(getattr(args, "interaction_state_dependency_layers", 2))
+                                    )
+                                    refreshed_context, source_count, local_edges, target_local = _local_encode_edge_context(
+                                        self.pre_model, a_cur, beta, full_context, refresh_mask,
+                                        dependency_layers, time_emb=feature_time_emb
+                                    )
+                                    if refreshed_context is None:
+                                        raise RuntimeError("local edge refresh received an empty target mask")
+                                    cached_context = _merge_edge_cached_context(
+                                        cached_context, refreshed_context, target_local, refresh_mask
+                                    )
+                                    cached_context = tuple(
+                                        value.detach() if value is not None else None
+                                        for value in cached_context
+                                    )
+                                    cached_interaction = (
+                                        cached_context[1] if len(cached_context) == 4 else cached_context[0]
+                                    )
+                                    cached_interaction_index = torch.where(
+                                        refresh_mask.unsqueeze(-1),
+                                        near_ped_idx, cached_interaction_index
+                                    )
+                                    cached_interaction_mask = torch.where(
+                                        refresh_mask.unsqueeze(-1),
+                                        neigh_ped_mask, cached_interaction_mask
+                                    )
+                                    interaction_state_age = torch.where(
+                                        refresh_mask, torch.zeros_like(interaction_state_age), interaction_state_age
+                                    )
+                                    topology_change_streak = torch.where(
+                                        refresh_mask, torch.zeros_like(topology_change_streak), topology_change_streak
+                                    )
+                                    edge_policy_stats["local_refresh_steps"] += 1
+                                    edge_policy_stats["local_refresh_targets"] += int(refresh_mask.sum().item())
+                                    edge_policy_stats["local_refresh_sources"] += source_count
+                                    edge_policy_stats["local_refresh_edges"] += local_edges
+                                else:
+                                    cached_context = self.pre_model.encode_cached_context(
+                                        a_cur, beta, full_context, time_emb=feature_time_emb
+                                    )
+                                    cached_context = tuple(
+                                        value.detach() if value is not None else None
+                                        for value in cached_context
+                                    )
+                                    cached_interaction = (
+                                        cached_context[1] if len(cached_context) == 4 else cached_context[0]
+                                    )
+                                    cached_interaction_index = near_ped_idx.detach().clone()
+                                    cached_interaction_mask = neigh_ped_mask.detach().clone()
+                                    interaction_state_age = torch.where(
+                                        active_mask, torch.zeros_like(interaction_state_age), interaction_state_age
+                                    )
+                                    topology_change_streak = torch.zeros_like(topology_change_streak)
+                                    edge_policy_stats["global_refresh_steps"] += 1
+                                    edge_policy_stats["full_refresh_steps"] += 1
+                                    edge_policy_stats["full_refresh_agents"] += int(active_mask.sum().item())
                             else:
                                 cached_interaction = updated_interaction.detach()
                                 if len(cached_context) == 4:
@@ -1441,9 +1535,17 @@ class CoupledModel(nn.Module):
         if edge_policy_stats is not None:
             total_steps = edge_policy_stats["total_steps"]
             active_agent_steps = edge_policy_stats["active_agent_steps"]
-            edge_policy_stats["model_calls"] = edge_policy_stats["full_refresh_steps"]
+            refresh_calls = (
+                edge_policy_stats["full_refresh_steps"]
+                + edge_policy_stats["local_refresh_steps"]
+            )
+            edge_policy_stats["model_calls"] = refresh_calls
             edge_policy_stats["model_call_ratio"] = (
-                edge_policy_stats["full_refresh_steps"] / total_steps if total_steps else 0.0
+                refresh_calls / total_steps if total_steps else 0.0
+            )
+            edge_policy_stats["effective_source_nodes"] = (
+                edge_policy_stats["full_refresh_agents"]
+                + edge_policy_stats["local_refresh_sources"]
             )
             edge_policy_stats["reuse_ratio"] = (
                 edge_policy_stats["reused_steps"] / total_steps if total_steps else 0.0
