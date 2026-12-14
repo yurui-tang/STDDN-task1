@@ -1,4 +1,5 @@
 """Same-model, same-injection closed-loop comparison. Run inside the restored project."""
+
 import argparse
 import copy
 import json
@@ -56,6 +57,20 @@ def setup(trainer, dataset, method, mode, period=None):
         elif method in ("graph1", "graph4", "graph8", "budget_graph1"):
             cfg.clock_mode = "budget" if method == "budget_graph1" else "fixed"
             cfg.history_stride = int(method[-1])
+        elif method in (
+            "fixed_half",
+            "fixed_quarter",
+            "fixed_three_quarters",
+            "fixed_eighth",
+        ):
+            cfg.clock_mode = "fixed"
+            numerator = {
+                "fixed_half": 4,
+                "fixed_quarter": 2,
+                "fixed_three_quarters": 6,
+                "fixed_eighth": 1,
+            }[method]
+            cfg.clock_period = max(1, cfg.clock_period * numerator // 8)
         elif method.startswith("phase"):
             cfg.clock_mode = "fixed"
             cfg.phase = int(method[5:])
