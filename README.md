@@ -2,6 +2,11 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
+## V7 inference experiments
+
+- [任务一实验报告与图表](docs/TASK1_V7.md) · [原始配对结果](docs/measured_results/v7/) · [离线核验](scripts/verify_v7.py)
+- Run `python scripts/verify_v7.py` from a checkout with Git history. State-based decisions and cache midpoint compensation are opt-in. The default inference and training paths are unchanged.
+
 ## V6 training and cross-model experiments
 
 - [任务一实验报告与图表](docs/TASK1_V6.md) · [STDDN 计时和训练记录](docs/measured_results/v6/) · [SPDiff 跨模型对照](docs/measured_results/spdiff/)
