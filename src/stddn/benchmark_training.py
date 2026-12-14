@@ -40,8 +40,9 @@ def differences(a, b):
 
 def step(trainer, initial, x, mode, seed):
     model = trainer.model
-    model.load_state_dict(initial)
-    model.init_optimizers(trainer.ft_optimizer)
+    if initial is not None:
+        model.load_state_dict(initial)
+        model.init_optimizers(trainer.ft_optimizer)
     model.zero_grad(set_to_none=True)
     for name in ["trajectory", "physics"]:
         trainer.set_requires_grad(model, name, True)

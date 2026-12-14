@@ -94,7 +94,13 @@ class Trainer():
                             if i % accumulation_steps == 0:
                                 self.model.opt_traj.zero_grad()
                                 self.model.opt_physics.zero_grad()
-                        output = self.model(train_loader, lam_1=lam_1, lam_2=lam_2)
+                        reuse_mode = self.config.get("training_reuse", "original")
+                        if reuse_mode == "original":
+                            output = self.model(train_loader, lam_1=lam_1, lam_2=lam_2)
+                        else:
+                            from models.training_reuse import reuse_training_state
+                            with reuse_training_state(self.model, reuse_mode):
+                                output = self.model(train_loader, lam_1=lam_1, lam_2=lam_2)
                         loss = output['loss']
                         loss_nn_a = output['loss_nn_a']
                         loss_nn_position = output['loss_nn_position']
