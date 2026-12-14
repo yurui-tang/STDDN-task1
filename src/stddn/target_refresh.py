@@ -443,6 +443,19 @@ class TargetRefreshController:
         self.stats.forced_targets += int((new_entries & refreshed).sum().item())
         return refreshed, refresh_now
 
+    def global_expiry_due(self, step: int) -> bool:
+        """Sufficient condition for an unconditional global decision at a check.
+
+        For initialized active rows, last_refresh_step <= global_last_refresh_step.
+        For unseen active rows, the event window must be open. A caller must still
+        test for a nonempty active set and record the refresh exactly as before.
+        """
+        if self.policy not in RISK_BUDGET_GLOBAL_FEATURE_POLICIES:
+            return False
+        last = self.global_last_refresh_step
+        return (last is not None and step % self.risk_check_interval == 0 and
+                step - last >= max(self.max_cache_age, self.event_batch_interval))
+
     def risk_budget_refresh_mask(
         self,
         step: int,

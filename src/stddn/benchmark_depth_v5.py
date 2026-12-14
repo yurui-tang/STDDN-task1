@@ -19,7 +19,7 @@ POLICIES = {'baseline': 'baseline', 'paper': 'paper_feature_sparse', 'risk': RIS
 
 
 BRANCH = {'skip': 'skip', 'temporal': 'temporal', 'guard': 'guard', 'guard_tight': 'guard'}
-CORE = ('trim', 'replay', 'core')
+CORE = ('trim', 'replay', 'core', 'expiry', 'fast', 'fixed')
 FAST = ('eager', 'split', 'graph', 'graph_split', *BRANCH, *CORE)
 POLICIES.update({name: RISK['policy'] for name in FAST})
 
@@ -30,7 +30,9 @@ def config_for(dataset, method):
                        q['max_cache_age'], RISK['position_error_budget'], RISK['graph_risk_weight'],
                        q['risk_event_interval'], q['risk_graph_interval'], q['risk_check_interval'],
                        0.5, RISK['safety_risk_weight'])
-    cfg.trim_terminal = method in ('trim', 'core')
+    cfg.trim_terminal = method in ('trim', 'core', 'fast', 'fixed')
+    cfg.expiry_shortcut = method in ('expiry', 'fast')
+    cfg.fixed_clock = method == 'fixed'
     cfg.capture_encoder = method in ('replay', 'core')
     cfg.depth_rollout = method in FAST
     cfg.split_decoder = method in ('split', 'graph_split')
@@ -106,6 +108,8 @@ def main(args):
         offset = (args.offset + r) % len(args.methods)
         for method in args.methods[offset:] + args.methods[:offset]:
             cfg.update(config_for(args.dataset, method))
+            if args.check_interval:
+                cfg.risk_check_interval = args.check_interval
             data = fresh_batch(trainer, scene)
             torch.cuda.synchronize()
             begin = time.perf_counter()
@@ -137,6 +141,7 @@ if __name__ == '__main__':
     parser.add_argument('--methods', nargs='+', choices=list(POLICIES), default=['risk','paper','baseline'])
     parser.add_argument('--warmup', type=int, default=1)
     parser.add_argument('--rounds', type=int, default=1)
+    parser.add_argument('--check-interval', type=int, help='override for all methods to stress early decisions')
     parser.add_argument('--offset', type=int, default=0)
     parser.add_argument('--output', required=True)
     main(parser.parse_args())

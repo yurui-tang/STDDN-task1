@@ -164,15 +164,29 @@ def simulate_depth(model, data, start):
     spatial_frames = []
     history_frames = []
     drift_scores = []
+    expired_checks = 0
     encoded = None
     branch = getattr(cfg, 'branch_policy', 'joint')
     for t in range(start, terminal):
         if t == start or t % controller.risk_check_interval == 0:
             check_frames.append(t)
-            goal = force(sf, model.tau)
-            # strict_coverage=False: observe only updates an unused entry_age counter.
-            mask, refresh = controller.risk_budget_refresh_mask(t, p, v, a, goal,
-                                                               entry[:, t], geom[3], geom[4])
+            # The age test can prove the decision before computing any drift scores.
+            # In an empty scene, no refresh is recorded and an open event queue is cleared.
+            expired = cfg.expiry_shortcut and controller.global_expiry_due(t)
+            if expired or cfg.fixed_clock:
+                expired_checks += int(expired)
+                mask = torch.isfinite(p).all(-1)
+                refresh = bool(mask.any())
+                if controller.pending_event_mask is not None:
+                    controller.pending_event_mask.zero_()
+                controller.stats.risk_checks += int(expired)
+                controller.stats.refreshed_targets += int(mask.sum())
+                controller.stats.forced_targets += int((mask & entry[:, t]).sum())
+            else:
+                goal = force(sf, model.tau)
+                # strict_coverage=False: observe only updates an unused entry_age counter.
+                mask, refresh = controller.risk_budget_refresh_mask(t, p, v, a, goal,
+                                                                   entry[:, t], geom[3], geom[4])
             if refresh:
                 refresh_frames.append(t)
                 # Reconstruct the last H states once per refresh instead of shifting H at every tick.
@@ -229,7 +243,8 @@ def simulate_depth(model, data, start):
     model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
                                     graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
     stats = model.last_refresh_stats
-    stats.update(trim_terminal=cfg.trim_terminal, capture_encoder=cfg.capture_encoder,
+    stats.update(expired_checks=expired_checks, fixed_clock=cfg.fixed_clock,
+                 drift_statistics_scope='evaluated checks only', trim_terminal=cfg.trim_terminal, capture_encoder=cfg.capture_encoder,
                  branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,
                  model_calls=len(spatial_frames), history_calls=len(history_frames),
                  outer_opportunities=len(refresh_frames), drift_scores=drift_scores,
