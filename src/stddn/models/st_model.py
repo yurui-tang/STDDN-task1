@@ -7,10 +7,19 @@ import math
 from tqdm import tqdm
 
 import models.diffusion as diffusion
-from torchdiffeq import odeint
+try:
+    from torchdiffeq import odeint
+except ImportError:
+    def odeint(func, y0, time_steps, **kwargs):
+        values = [y0]
+        for index in range(1, time_steps.numel()):
+            dt = time_steps[index] - time_steps[index - 1]
+            values.append(values[-1] + dt * func(time_steps[index - 1], values[-1]))
+        return torch.stack(values, dim=0)
 # from torchdiffeq import odeint_adjoint as odeint
 from data.data import Pedestrians, RawData
 from on_demand import RefreshController
+from edge_interaction_state_update import EdgeInteractionStateUpdater
 from target_refresh import (
     TargetRefreshController, TARGET_POLICIES, build_local_inputs, run_local_model
 )
@@ -557,6 +566,20 @@ class CoupledModel(nn.Module):
         # self.load_model(config.model_dir)
         self.horizon = config.valid_steps - 1
         self.config = config
+        object.__setattr__(self, "interaction_state_updater", None)
+        updater_path = getattr(config, "interaction_state_checkpoint", None)
+        if updater_path:
+            updater_device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            object.__setattr__(
+                self,
+                "interaction_state_updater",
+                EdgeInteractionStateUpdater.load_checkpoint(
+                    updater_path, device=updater_device
+                ),
+            )
+            self.interaction_state_updater.eval()
+            for parameter in self.interaction_state_updater.parameters():
+                parameter.requires_grad_(False)
 
         # 时间参数
         self.ode_method = config.ode_method
@@ -698,21 +721,68 @@ class CoupledModel(nn.Module):
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
         target_policy = _is_target_policy(self.config)
-        safe_target_policy = getattr(self.config, "refresh_policy", "") == "target_adaptive_safe"
+        learned_edge_policy = getattr(self.config, "refresh_policy", "") == "learned_edge_interaction_state"
+        safe_target_policy = getattr(self.config, "refresh_policy", "") in {"target_adaptive_safe", "error_budget_feature_sparse"}
         feature_cache_policy = getattr(self.config, "refresh_policy", "") in {
-            "paper_feature_sparse", "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode"
+            "paper_feature_sparse", "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode",
+            "error_budget_feature_sparse", "risk_budget_feature_sparse",
+            "risk_budget_global_feature_sparse",
+            "learned_edge_interaction_state",
         }
+        risk_feature_policy = getattr(self.config, "refresh_policy", "") in {
+            "risk_budget_feature_sparse", "risk_budget_global_feature_sparse"
+        }
+        global_risk_feature_policy = getattr(self.config, "refresh_policy", "") == "risk_budget_global_feature_sparse"
         local_feature_cache_policy = getattr(self.config, "refresh_policy", "") in {
-            "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode"
+            "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode",
+            "risk_budget_feature_sparse"
         }
         sparse_decode_policy = getattr(self.config, "refresh_policy", "") == "paper_feature_sparse_local"
+        edge_policy_stats = None
+        if learned_edge_policy:
+            edge_policy_stats = {
+                "policy": "learned_edge_interaction_state",
+                "total_steps": 0,
+                "active_agent_steps": 0,
+                "full_refresh_steps": 0,
+                "full_refresh_agents": 0,
+                "reused_steps": 0,
+                "state_update_steps": 0,
+                "state_update_calls": 0,
+                "risk_refresh_steps": 0,
+                "risk_candidate_steps": 0,
+                "risk_refresh_agents": 0,
+                "topology_refresh_steps": 0,
+                "topology_refresh_agents": 0,
+                "topology_candidate_steps": 0,
+                "topology_turnover_sum": 0.0,
+                "topology_turnover_count": 0,
+                "new_entry_refresh_steps": 0,
+                "new_entry_refresh_agents": 0,
+                "age_refresh_steps": 0,
+                "age_refresh_agents": 0,
+                "risk_evaluations": 0,
+                "risk_positive_agents": 0,
+                "edge_check_steps": 0,
+                "skipped_check_steps": 0,
+                "initial_refresh_steps": 0,
+            }
         if target_policy:
             refresh_controller = TargetRefreshController.from_config(self.config, device=p_cur.device)
         else:
-            refresh_controller = RefreshController.from_config(self.config, device=p_cur.device)
+            controller_config = self.config
+            if learned_edge_policy:
+                controller_config = self.config.copy()
+                controller_config["refresh_policy"] = "periodic"
+            refresh_controller = RefreshController.from_config(controller_config, device=p_cur.device)
         cached_a_next = None
         cached_interaction = None
         cached_context = None
+        cached_interaction = None
+        cached_interaction_index = None
+        cached_interaction_mask = None
+        interaction_state_age = None
+        topology_change_streak = None
         feature_time_emb = None
         if feature_cache_policy:
             # beta is fixed at zero in the acceleration simulator. Reusing the
@@ -726,6 +796,7 @@ class CoupledModel(nn.Module):
             feature_time_emb[..., 2] = 1
 
         for t in tqdm(range(t_start, data.num_frames)):
+            edge_geometry_ready = False
             p_res[..., t, :, :] = p_cur
             v_res[..., t, :, :] = v_cur
             a_res[..., t, :, :] = a_cur
@@ -736,16 +807,282 @@ class CoupledModel(nn.Module):
             if self.config.esti_goal == 'acce':
                 beta = 0.  # 归一化时间
                 beta = torch.full((p_cur.shape[0],), beta, device=p_cur.device)
-                if feature_cache_policy:
+                if learned_edge_policy:
                     active_mask = torch.isfinite(p_cur).all(dim=-1)
-                    refresh_mask, refresh_now = refresh_controller.paper_refresh_mask(
-                        t, active_mask
+                    edge_policy_stats["total_steps"] += 1
+                    edge_policy_stats["active_agent_steps"] += int(active_mask.sum().item())
+                    new_entry = new_peds_flag[..., t, :] > 0
+                    edge_check_interval = max(
+                        1, int(getattr(args, "interaction_state_check_interval", 1))
                     )
+                    edge_check_due = ((t - t_start) % edge_check_interval) == 0
+                    edge_max_age = max(1, int(getattr(args, "interaction_state_max_age", 8)))
+                    force_edge_check = bool(new_entry.any().item())
+                    if cached_context is not None:
+                        force_edge_check = force_edge_check or bool(
+                            (interaction_state_age >= edge_max_age - 1).any().item()
+                        )
+                    skip_edge_check = cached_context is not None and not (
+                        edge_check_due or force_edge_check
+                    )
+                    if skip_edge_check:
+                        current_self_feature = self_feature
+                        current_goal_force = _model_destination_acceleration(
+                            current_self_feature, self.tau
+                        )
+                        interaction_state_age = torch.where(
+                            active_mask,
+                            interaction_state_age + 1,
+                            torch.zeros_like(interaction_state_age),
+                        )
+                        refresh_mask = torch.zeros_like(active_mask)
+                        refresh_now = False
+                        edge_policy_stats["skipped_check_steps"] += 1
+                        edge_policy_stats["reused_steps"] += 1
+                    else:
+                        edge_policy_stats["edge_check_steps"] += 1
+                        if self.interaction_state_updater is None:
+                            raise RuntimeError("learned_edge_interaction_state requires interaction_state_checkpoint")
+                        if p_cur.shape[0] != 1:
+                            raise ValueError("learned_edge_interaction_state currently supports batch size one")
+
+                        active_mask = torch.isfinite(p_cur).all(dim=-1)
+                        (ped_features, obs_features, dest_features, near_ped_idx,
+                         neigh_ped_mask, near_obstacle_idx, neigh_obs_mask) = ped.get_relative_features(
+                            p_cur.unsqueeze(-3), v_cur.unsqueeze(-3), a_cur.unsqueeze(-3),
+                            dest_cur.unsqueeze(-3), obstacles, args.topk_ped, args.sight_angle_ped,
+                            args.dist_threshold_ped, args.topk_obs, args.sight_angle_obs,
+                            args.dist_threshold_obs,
+                        )
+                        edge_geometry_ready = True
+                        ped_features = ped_features.squeeze(1)
+                        obs_features = obs_features.squeeze(1)
+                        dest_features = dest_features.squeeze(1)
+                        near_ped_idx = near_ped_idx.squeeze(1)
+                        neigh_ped_mask = neigh_ped_mask.squeeze(1)
+                        near_obstacle_idx = near_obstacle_idx.squeeze(1)
+                        neigh_obs_mask = neigh_obs_mask.squeeze(1)
+                        current_hist_v = self_feature[..., 2:-3]
+                        current_self_feature = torch.cat(
+                            (dest_features, current_hist_v, a_cur, desired_speed), dim=-1
+                        )
+                        curr = torch.cat((p_cur, v_cur, a_cur), dim=-1)
+                        full_context = (
+                            curr.detach(), neigh_ped_mask.detach(), current_self_feature.detach(),
+                            near_ped_idx.detach(), history_features.detach(), obstacles.detach(),
+                            near_obstacle_idx.detach(), neigh_obs_mask.detach(),
+                        )
+                        current_goal_force = _model_destination_acceleration(
+                            current_self_feature, self.tau
+                        )
+
+                        if cached_context is None:
+                            cached_context = self.pre_model.encode_cached_context(
+                                a_cur, beta, full_context, time_emb=feature_time_emb
+                            )
+                            cached_context = tuple(
+                                value.detach() if value is not None else None
+                                for value in cached_context
+                            )
+                            cached_interaction = (
+                                cached_context[1] if len(cached_context) == 4 else cached_context[0]
+                            )
+                            cached_interaction_index = near_ped_idx.detach().clone()
+                            cached_interaction_mask = neigh_ped_mask.detach().clone()
+                            interaction_state_age = torch.zeros_like(active_mask, dtype=torch.long)
+                            topology_change_streak = torch.zeros_like(active_mask, dtype=torch.long)
+                            refresh_mask = active_mask
+                            refresh_now = bool(active_mask.any().item())
+                            edge_policy_stats["initial_refresh_steps"] += int(refresh_now)
+                            edge_policy_stats["full_refresh_steps"] += int(refresh_now)
+                            edge_policy_stats["full_refresh_agents"] += int(active_mask.sum().item())
+                        else:
+                            interaction_state_age = torch.where(
+                                active_mask,
+                                interaction_state_age + 1,
+                                torch.zeros_like(interaction_state_age),
+                            )
+                            current_neighbor_mask = neigh_ped_mask.bool()
+                            cached_neighbor_mask = cached_interaction_mask.bool()
+                            same_neighbor = (
+                                near_ped_idx.unsqueeze(-1)
+                                == cached_interaction_index.unsqueeze(-2)
+                            )
+                            shared_neighbor = same_neighbor & (
+                                current_neighbor_mask.unsqueeze(-1)
+                                & cached_neighbor_mask.unsqueeze(-2)
+                            )
+                            shared_count = shared_neighbor.any(dim=-1).sum(dim=-1).float()
+                            current_count = current_neighbor_mask.sum(dim=-1).float()
+                            cached_count = cached_neighbor_mask.sum(dim=-1).float()
+                            topology_turnover = 1.0 - (
+                                shared_count / current_count.clamp_min(1.0)
+                            )
+                            presence_changed = (current_count > 0) != (cached_count > 0)
+                            turnover_threshold = float(
+                                getattr(args, "interaction_state_topology_turnover_threshold", 0.5)
+                            )
+                            topology_candidate = presence_changed | (
+                                topology_turnover >= turnover_threshold
+                            )
+                            topology_patience = max(
+                                1,
+                                int(getattr(args, "interaction_state_topology_patience", 2)),
+                            )
+                            topology_change_streak = torch.where(
+                                active_mask & topology_candidate,
+                                topology_change_streak + 1,
+                                torch.zeros_like(topology_change_streak),
+                            )
+                            topology_changed = topology_change_streak >= topology_patience
+                            safe_neighbor_index = near_ped_idx.clamp_min(0).clamp_max(
+                                cached_interaction.shape[1] - 1
+                            )
+                            neighbor_interaction = torch.gather(
+                                cached_interaction.unsqueeze(1).expand(
+                                    -1, cached_interaction.shape[1], -1, -1
+                                ),
+                                2,
+                                safe_neighbor_index.unsqueeze(-1).expand(
+                                    -1, -1, -1, cached_interaction.shape[-1]
+                                ),
+                            )
+                            neighbor_interaction = torch.where(
+                                neigh_ped_mask.bool().unsqueeze(-1),
+                                neighbor_interaction,
+                                torch.zeros_like(neighbor_interaction),
+                            )
+                            updated_interaction, _, risk = self.interaction_state_updater(
+                                cached_interaction, current_self_feature, ped_features,
+                                neigh_ped_mask, neighbor_interaction, interaction_state_age,
+                            )
+                            uncertainty = risk.squeeze(-1)
+                            threshold = float(getattr(args, "interaction_state_uncertainty_threshold", 0.50))
+                            max_age = int(getattr(args, "interaction_state_max_age", 8))
+                            new_entry = new_peds_flag[..., t, :] > 0
+                            risk_trigger = active_mask & (uncertainty >= threshold)
+                            topology_trigger = active_mask & topology_changed
+                            new_entry_trigger = active_mask & new_entry
+                            age_trigger = active_mask & (interaction_state_age >= max_age)
+                            edge_policy_stats["risk_evaluations"] += int(active_mask.sum().item())
+                            edge_policy_stats["risk_positive_agents"] += int(risk_trigger.sum().item())
+                            edge_policy_stats["risk_candidate_steps"] += int(risk_trigger.any().item())
+                            configured_fraction = float(getattr(args, "interaction_state_risk_fraction", 0.0))
+                            if configured_fraction > 0.0:
+                                risk_fraction = risk_trigger.sum().float() / active_mask.sum().clamp_min(1).float()
+                                risk_step_trigger = bool((risk_fraction >= configured_fraction).item())
+                                risk_refresh_mask = active_mask if risk_step_trigger else torch.zeros_like(active_mask)
+                            else:
+                                risk_step_trigger = bool(risk_trigger.any().item())
+                                risk_refresh_mask = risk_trigger
+                            refresh_mask = active_mask & (
+                                topology_trigger | new_entry_trigger | risk_refresh_mask | age_trigger
+                            )
+                            refresh_now = bool(refresh_mask.any().item())
+                            if bool(risk_step_trigger):
+                                edge_policy_stats["risk_refresh_steps"] += 1
+                            edge_policy_stats["risk_refresh_agents"] += int(risk_refresh_mask.sum().item())
+                            if bool(topology_candidate.any().item()):
+                                edge_policy_stats["topology_candidate_steps"] += 1
+                            edge_policy_stats["topology_turnover_sum"] += float(
+                                topology_turnover[active_mask].sum().item()
+                            )
+                            edge_policy_stats["topology_turnover_count"] += int(active_mask.sum().item())
+                            if bool(topology_trigger.any().item()):
+                                edge_policy_stats["topology_refresh_steps"] += 1
+                            edge_policy_stats["topology_refresh_agents"] += int(topology_trigger.sum().item())
+                            if bool(new_entry_trigger.any().item()):
+                                edge_policy_stats["new_entry_refresh_steps"] += 1
+                            edge_policy_stats["new_entry_refresh_agents"] += int(new_entry_trigger.sum().item())
+                            if bool(age_trigger.any().item()):
+                                edge_policy_stats["age_refresh_steps"] += 1
+                            edge_policy_stats["age_refresh_agents"] += int(age_trigger.sum().item())
+                            if refresh_now:
+                                cached_context = self.pre_model.encode_cached_context(
+                                    a_cur, beta, full_context, time_emb=feature_time_emb
+                                )
+                                cached_context = tuple(
+                                    value.detach() if value is not None else None
+                                    for value in cached_context
+                                )
+                                cached_interaction = (
+                                    cached_context[1] if len(cached_context) == 4 else cached_context[0]
+                                )
+                                cached_interaction_index = near_ped_idx.detach().clone()
+                                cached_interaction_mask = neigh_ped_mask.detach().clone()
+                                interaction_state_age = torch.where(
+                                    active_mask, torch.zeros_like(interaction_state_age), interaction_state_age
+                                )
+                                topology_change_streak = torch.zeros_like(topology_change_streak)
+                                edge_policy_stats["full_refresh_steps"] += 1
+                                edge_policy_stats["full_refresh_agents"] += int(active_mask.sum().item())
+                            else:
+                                cached_interaction = updated_interaction.detach()
+                                if len(cached_context) == 4:
+                                    hist_embedded, _, obs_emb, _ = cached_context
+                                    cached_context = (
+                                        hist_embedded, cached_interaction, obs_emb,
+                                        torch.cat((hist_embedded, cached_interaction, obs_emb), dim=-1)
+                                        if obs_emb is not None else torch.cat((hist_embedded, cached_interaction), dim=-1)
+                                    )
+                                else:
+                                    _, hist_embedded, _ = cached_context
+                                    cached_context = (
+                                        cached_interaction, hist_embedded,
+                                        torch.cat((cached_interaction, hist_embedded), dim=-1)
+                                    )
+                                edge_policy_stats["reused_steps"] += 1
+                                edge_policy_stats["state_update_steps"] += 1
+                                edge_policy_stats["state_update_calls"] += int(active_mask.sum().item())
+
+                    decode_context = (
+                        None, None, current_self_feature, None, None, None, None, None
+                    )
+                    model_output = self.pre_model.decode_cached_context(
+                        a_cur, beta, decode_context, cached_context,
+                        time_emb=feature_time_emb, pred_acc_dest=current_goal_force,
+                    )
+                    a_next = model_output[0] if isinstance(model_output, tuple) else model_output
+                elif feature_cache_policy:
+                    active_mask = torch.isfinite(p_cur).all(dim=-1)
+                    if getattr(self.config, "refresh_policy", "") == "error_budget_feature_sparse":
+                        new_entry_mask = new_peds_flag[..., t, :] > 0
+                        current_goal_force = _model_destination_acceleration(
+                            self_feature, self.tau
+                        )
+                        refresh_controller.observe(t, p_cur, new_entry_mask)
+                        refresh_mask, refresh_now = refresh_controller.error_budget_refresh_mask(
+                            t, p_cur, v_cur, a_cur, current_goal_force,
+                            new_entry_mask, near_ped_idx, neigh_ped_mask,
+                        )
+                    elif risk_feature_policy:
+                        new_entry_mask = new_peds_flag[..., t, :] > 0
+                        current_goal_force = _model_destination_acceleration(
+                            self_feature, self.tau
+                        )
+                        refresh_controller.observe(t, p_cur, new_entry_mask)
+                        refresh_mask, refresh_now = refresh_controller.risk_budget_refresh_mask(
+                            t, p_cur, v_cur, a_cur, current_goal_force,
+                            new_entry_mask, near_ped_idx, neigh_ped_mask,
+                        )
+                    else:
+                        refresh_mask, refresh_now = refresh_controller.paper_refresh_mask(
+                            t, active_mask
+                        )
+                        current_goal_force = _model_destination_acceleration(
+                            self_feature, self.tau
+                        )
                     if refresh_now:
+                        geometry_mask = refresh_mask
+                        if risk_feature_policy:
+                            geometry_mask = TargetRefreshController.source_closure(
+                                refresh_mask, near_ped_idx, neigh_ped_mask,
+                                refresh_controller.dependency_layers,
+                            )
                         (ped_features, obs_features, dest_features, near_ped_idx,
                          neigh_ped_mask, near_obstacle_idx, neigh_obs_mask,
                          geometry_count) = _refresh_target_geometry(
-                            ped, p_cur, v_cur, a_cur, dest_cur, obstacles, refresh_mask,
+                            ped, p_cur, v_cur, a_cur, dest_cur, obstacles, geometry_mask,
                             ped_features, obs_features, dest_features, near_ped_idx,
                             neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
                         )
@@ -813,7 +1150,8 @@ class CoupledModel(nn.Module):
                         refresh_controller.record_refresh(
                             t, p_cur, v_cur, a_cur, refresh_mask,
                             source_count, edge_count,
-                            neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask
+                            neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask,
+                            goal_force=current_goal_force if getattr(self.config, "refresh_policy", "") == "error_budget_feature_sparse" else None,
                         )
                     active_index = torch.nonzero(
                       active_mask[0] if feature_cache_policy
@@ -1002,7 +1340,7 @@ class CoupledModel(nn.Module):
                 # dest force part
                 self_feature = self_feature
                 if safe_target_policy:
-                    pred_acc_dest = pred_acc_dest_current
+                    pred_acc_dest = _model_destination_acceleration(self_feature, self.tau)
                 else:
                     pred_acc_dest = _destination_acceleration(self_feature, self.tau)
                 pred_acc_ped = a_next - pred_acc_dest
@@ -1074,7 +1412,7 @@ class CoupledModel(nn.Module):
             # Rebuild geometry only when the neural model refreshes. Between
             # refreshes the cached model output does not consume these tensors.
             if self.config.esti_goal == 'acce':
-                if refresh_now and not target_policy:
+                if refresh_now and not target_policy and not edge_geometry_ready:
                     ped_features, obs_features, dest_features, \
                         near_ped_idx, neigh_ped_mask, near_obstacle_idx, neigh_obs_mask = ped.get_relative_features(
                         p_cur.unsqueeze(-3), v_cur.unsqueeze(-3), a_cur.unsqueeze(-3),
@@ -1100,7 +1438,23 @@ class CoupledModel(nn.Module):
 
         output = RawData(p_res.squeeze(0), v_res.squeeze(0), a_res.squeeze(0), destination.squeeze(0), destination.squeeze(0), obstacles.squeeze(0),
                               mask_p_new.squeeze(0), meta_data=data.meta_data)
-        self.last_refresh_stats = refresh_controller.summary()
+        if edge_policy_stats is not None:
+            total_steps = edge_policy_stats["total_steps"]
+            active_agent_steps = edge_policy_stats["active_agent_steps"]
+            edge_policy_stats["model_calls"] = edge_policy_stats["full_refresh_steps"]
+            edge_policy_stats["model_call_ratio"] = (
+                edge_policy_stats["full_refresh_steps"] / total_steps if total_steps else 0.0
+            )
+            edge_policy_stats["reuse_ratio"] = (
+                edge_policy_stats["reused_steps"] / total_steps if total_steps else 0.0
+            )
+            edge_policy_stats["risk_positive_rate"] = (
+                edge_policy_stats["risk_positive_agents"] / edge_policy_stats["risk_evaluations"]
+                if edge_policy_stats["risk_evaluations"] else 0.0
+            )
+            self.last_refresh_stats = edge_policy_stats
+        else:
+            self.last_refresh_stats = refresh_controller.summary()
         return output, dest_force_res, ped_force_res
 
     def init_optimizers(self, main_optimizer):
@@ -1583,11 +1937,24 @@ class PreModel(nn.Module):
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
         target_policy = _is_target_policy(self.config)
+        risk_feature_policy = getattr(self.config, "refresh_policy", "") in {
+            "risk_budget_feature_sparse", "risk_budget_global_feature_sparse"
+        }
+        global_risk_feature_policy = getattr(self.config, "refresh_policy", "") == "risk_budget_global_feature_sparse"
         if target_policy:
             refresh_controller = TargetRefreshController.from_config(self.config, device=p_cur.device)
         else:
             refresh_controller = RefreshController.from_config(self.config, device=p_cur.device)
         cached_a_next = None
+        cached_context = None
+        feature_time_emb = None
+        if risk_feature_policy:
+            feature_time_emb = torch.zeros(
+                (p_cur.shape[0], p_cur.shape[1], 3),
+                dtype=p_cur.dtype,
+                device=p_cur.device,
+            )
+            feature_time_emb[..., 2] = 1
 
         for t in tqdm(range(t_start, data.num_frames)):
             p_res[..., t, :, :] = p_cur
@@ -1603,7 +1970,110 @@ class PreModel(nn.Module):
                 refresh_controller.observe(
                     t, p_cur, new_peds_flag[..., t, :] > 0
                 )
-                if target_policy:
+                if risk_feature_policy:
+                    active_mask = torch.isfinite(p_cur).all(dim=-1)
+                    new_entry_mask = new_peds_flag[..., t, :] > 0
+                    current_goal_force = _model_destination_acceleration(
+                        self_feature, self.tau
+                    )
+                    refresh_mask, refresh_now = refresh_controller.risk_budget_refresh_mask(
+                        t, p_cur, v_cur, a_cur, current_goal_force,
+                        new_entry_mask, near_ped_idx, neigh_ped_mask,
+                    )
+                    if refresh_now:
+                        if global_risk_feature_policy:
+                            geometry_mask = refresh_mask
+                        else:
+                            geometry_mask = TargetRefreshController.source_closure(
+                                refresh_mask, near_ped_idx, neigh_ped_mask,
+                                refresh_controller.dependency_layers,
+                            )
+                        (ped_features, obs_features, dest_features, near_ped_idx,
+                         neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, _) = _refresh_target_geometry(
+                            ped, p_cur, v_cur, a_cur, dest_cur, obstacles, geometry_mask,
+                            ped_features, obs_features, dest_features, near_ped_idx,
+                            neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                        )
+                        full_context = (
+                            curr.detach(), neigh_ped_mask.detach(),
+                            self_feature.detach(), near_ped_idx.detach(),
+                            history_features.detach(), obstacles.detach(),
+                            near_obstacle_idx.detach(), neigh_obs_mask.detach()
+                        )
+                        if global_risk_feature_policy:
+                            cached_context = self.pre_model.encode_cached_context(
+                                a_cur, beta, full_context, time_emb=feature_time_emb
+                            )
+                            cached_context = tuple(
+                                value.detach() if value is not None else None
+                                for value in cached_context
+                            )
+                            source_count = int(refresh_mask.sum().item())
+                            edge_count = int(near_ped_idx.shape[-1] * source_count)
+                        else:
+                            local_inputs = build_local_inputs(
+                                a_cur, beta, full_context, refresh_mask,
+                                refresh_controller.dependency_layers
+                            )
+                            if local_inputs is None:
+                                local_cached_context = None
+                                source_count = 0
+                                edge_count = 0
+                            else:
+                                (local_x, local_beta, local_context,
+                                 target_local, source) = local_inputs
+                                local_time_emb = feature_time_emb.index_select(1, source)
+                                local_cached_context = self.pre_model.encode_cached_context(
+                                    local_x, local_beta, local_context,
+                                    time_emb=local_time_emb,
+                                )
+                                local_cached_context = tuple(
+                                    value.detach() if value is not None else None
+                                    for value in local_cached_context
+                                )
+                                target_index = torch.nonzero(
+                                    refresh_mask[0], as_tuple=False
+                                ).flatten()
+                                if cached_context is None:
+                                    cached_context = tuple(
+                                        torch.zeros(
+                                            (a_cur.shape[0], a_cur.shape[1], value.shape[-1]),
+                                            dtype=value.dtype,
+                                            device=value.device,
+                                        ) if value is not None else None
+                                        for value in local_cached_context
+                                    )
+                                cached_context = tuple(
+                                    full_value.index_copy(
+                                        1, target_index,
+                                        local_value.index_select(1, target_local)
+                                    ) if full_value is not None and local_value is not None
+                                    else full_value
+                                    for full_value, local_value in zip(
+                                        cached_context, local_cached_context
+                                    )
+                                )
+                                source_count = int(source.numel())
+                                edge_count = int(local_context[3].shape[-1] * source.numel())
+                        refresh_controller.record_refresh(
+                            t, p_cur, v_cur, a_cur, refresh_mask,
+                            source_count, edge_count,
+                            neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask,
+                            goal_force=current_goal_force,
+                        )
+                    decode_context = (
+                        None, None, self_feature, None, None, None, None, None
+                    )
+                    if cached_context is None:
+                        a_next = torch.zeros_like(a_cur)
+                    else:
+                        model_output = self.pre_model.decode_cached_context(
+                            a_cur, beta, decode_context, cached_context,
+                            time_emb=feature_time_emb,
+                            pred_acc_dest=current_goal_force,
+                        )
+                        a_next = model_output[0] if isinstance(model_output, tuple) else model_output
+                elif target_policy:
                     refresh_mask = refresh_controller.target_refresh_mask(
                         t, p_cur, v_cur, a_cur, new_peds_flag[..., t, :] > 0,
                         near_ped_idx, neigh_ped_mask
