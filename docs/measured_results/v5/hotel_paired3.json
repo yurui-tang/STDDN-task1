@@ -1,0 +1,1162 @@
+{
+  "meta": {
+    "dataset": "hotel",
+    "scene_shape": [
+      9031,
+      63,
+      2
+    ],
+    "start": 7905,
+    "seed": 777,
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+    "cuda": "12.4",
+    "dtype": "torch.float32",
+    "model": "CoupledModel",
+    "decoder": "ped_inter_geometric_cond_w_obs_w_history",
+    "checkpoint": "fb7b8aeab01c8a0a2eedc1587fe1ea082dfc3098716f909ff6fcc290b81a86cb",
+    "risk": {
+      "max_cache_age": 64,
+      "risk_event_interval": 64,
+      "risk_graph_interval": 64,
+      "risk_check_interval": 64
+    },
+    "settings": {
+      "dataset": "hotel",
+      "methods": [
+        "risk",
+        "eager",
+        "graph",
+        "split",
+        "graph_split"
+      ],
+      "warmup": 1,
+      "rounds": 2,
+      "offset": 3,
+      "output": "results/v5/hotel_paired3.json"
+    },
+    "source": {
+      "models/st_model.py": "95eb9e294ca3d07d458738868dd16f06bb2827e0c0989c2a193654b9ae478b40",
+      "models/diffusion.py": "1d04828d0780dad76183c95dc43ed80f423cc49326eb596e1262a64cb30b25cb",
+      "target_refresh.py": "6868de59cc304ede4f1e19d7350929cfd5923591a2efebc588baef5224b5fa50",
+      "benchmark_depth_v5.py": "629deb5c90a9986b524a6734d6091f53f727432a1bad3937c28087d65592ce32",
+      "configs/original_risk.json": "f584134fff3fb9a8d90105daa5416ad6da31128c8f7f5df2f90a4d63e783f62b",
+      "configs/hotel.yaml": "6ae41e819b9d32b9d105c703eaaefe355ad062dbb0789cbf0510f7894057783c",
+      "data/data.py": "675e5f05e8306daa71cfb8b7bef72b4d0957ac5b3588e71bb308ed2030453024",
+      "models/depth.py": "b93919d1b04117fb916c58f5354ed5b869a3e240b050285c7d86f30c71599801"
+    }
+  },
+  "samples": [
+    {
+      "method": "graph",
+      "round": -1,
+      "seconds": 0.8146504927426577,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": false
+      }
+    },
+    {
+      "method": "split",
+      "round": -1,
+      "seconds": 0.9063621526584029,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": true
+      }
+    },
+    {
+      "method": "graph_split",
+      "round": -1,
+      "seconds": 0.278656012378633,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": true
+      }
+    },
+    {
+      "method": "risk",
+      "round": -1,
+      "seconds": 1.9167634807527065,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616
+      }
+    },
+    {
+      "method": "eager",
+      "round": -1,
+      "seconds": 0.9147551115602255,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": false
+      }
+    },
+    {
+      "method": "split",
+      "round": 0,
+      "seconds": 0.905678172595799,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": true
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098984360694885,
+      "fde": 0.4923350214958191,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 9.5367431640625e-07,
+          "exact": false
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 3.203749656677246e-07,
+          "exact": false
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.705522537231445e-07,
+          "exact": false
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.854534149169922e-07,
+          "exact": false
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 2.5331974029541016e-07,
+          "exact": false
+        }
+      }
+    },
+    {
+      "method": "graph_split",
+      "round": 0,
+      "seconds": 0.3121508127078414,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": true
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098984360694885,
+      "fde": 0.4923350214958191,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 9.5367431640625e-07,
+          "exact": false
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 3.203749656677246e-07,
+          "exact": false
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.705522537231445e-07,
+          "exact": false
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.854534149169922e-07,
+          "exact": false
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 2.5331974029541016e-07,
+          "exact": false
+        }
+      }
+    },
+    {
+      "method": "risk",
+      "round": 0,
+      "seconds": 1.9191260179504752,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "eager",
+      "round": 0,
+      "seconds": 0.9182257605716586,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": false
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "graph",
+      "round": 0,
+      "seconds": 0.29505898989737034,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": false
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "graph_split",
+      "round": 1,
+      "seconds": 0.27594529278576374,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": true
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098984360694885,
+      "fde": 0.4923350214958191,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 9.5367431640625e-07,
+          "exact": false
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 3.203749656677246e-07,
+          "exact": false
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.705522537231445e-07,
+          "exact": false
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.854534149169922e-07,
+          "exact": false
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 2.5331974029541016e-07,
+          "exact": false
+        }
+      }
+    },
+    {
+      "method": "risk",
+      "round": 1,
+      "seconds": 1.9248402118682861,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "eager",
+      "round": 1,
+      "seconds": 0.9120604433119297,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": false
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "graph",
+      "round": 1,
+      "seconds": 0.30743224918842316,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": true,
+        "split_decoder": false
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098982870578766,
+      "fde": 0.4923349916934967,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        }
+      }
+    },
+    {
+      "method": "split",
+      "round": 1,
+      "seconds": 0.9050076231360435,
+      "stats": {
+        "policy": "risk_budget_global_feature_sparse",
+        "coverage_bound": 24,
+        "max_cache_age": 64,
+        "dependency_layers": 2,
+        "total_steps": 1126,
+        "model_calls": 19,
+        "refreshed_targets": 96,
+        "reused_targets": 5765,
+        "forced_targets": 2,
+        "threshold_targets": 0,
+        "graph_change_targets": 1,
+        "error_trigger_targets": 23,
+        "risk_trigger_targets": 23,
+        "max_error_bound": 737.8773803710938,
+        "max_context_risk": 737.8773803710938,
+        "local_source_nodes": 96,
+        "local_edges": 576,
+        "max_observed_age": 64,
+        "graph_risk_checks": 18,
+        "deferred_event_targets": 3,
+        "risk_checks": 18,
+        "refresh_target_fraction": 0.016379457430472616,
+        "refresh_frames": [
+          7905,
+          7936,
+          8000,
+          8064,
+          8128,
+          8192,
+          8256,
+          8320,
+          8384,
+          8448,
+          8512,
+          8576,
+          8640,
+          8704,
+          8768,
+          8832,
+          8896,
+          8960,
+          9024
+        ],
+        "graph_rollout": false,
+        "split_decoder": true
+      },
+      "mae": 0.3802212178707123,
+      "mse": 0.23098984360694885,
+      "fde": 0.4923350214958191,
+      "collision": 112.0,
+      "labels": 4884,
+      "finite_fraction": 0.7641277641277642,
+      "filled": 1152,
+      "missing_after": 0,
+      "vs_risk": {
+        "pos": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 9.5367431640625e-07,
+          "exact": false
+        },
+        "vel": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 3.203749656677246e-07,
+          "exact": false
+        },
+        "acc": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.705522537231445e-07,
+          "exact": false
+        },
+        "mask": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 0.0,
+          "exact": true
+        },
+        "dest": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 6.854534149169922e-07,
+          "exact": false
+        },
+        "ped": {
+          "finite_mask_diff": 0,
+          "max_abs_common": 2.5331974029541016e-07,
+          "exact": false
+        }
+      }
+    }
+  ]
+}
