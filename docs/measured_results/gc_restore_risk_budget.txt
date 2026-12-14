@@ -1,0 +1,87 @@
+running in run mode
+> Directory built!
+> Model built!
+ft_lr: 1e-05
+> Optimizer built!
+Resuming from checkpoint: ./experiments/gc_10/train/best_model.pth
+> Checkpoint loaded!
+
+  0%|          | 0/725 [00:00<?, ?it/s]
+  0%|          | 1/725 [00:00<02:16,  5.32it/s]
+  3%|▎         | 24/725 [00:00<00:07, 98.92it/s]
+  8%|▊         | 55/725 [00:00<00:03, 177.40it/s]
+ 11%|█         | 77/725 [00:00<00:03, 178.27it/s]
+ 14%|█▍        | 104/725 [00:00<00:02, 207.00it/s]
+ 18%|█▊        | 127/725 [00:00<00:02, 208.88it/s]
+ 21%|██▏       | 155/725 [00:00<00:02, 229.91it/s]
+ 25%|██▍       | 179/725 [00:00<00:02, 223.27it/s]
+ 28%|██▊       | 202/725 [00:01<00:02, 218.10it/s]
+ 31%|███       | 225/725 [00:01<00:02, 206.26it/s]
+ 34%|███▍      | 247/725 [00:01<00:02, 204.59it/s]
+ 37%|███▋      | 268/725 [00:01<00:02, 197.09it/s]
+ 40%|███▉      | 288/725 [00:01<00:02, 192.55it/s]
+ 43%|████▎     | 311/725 [00:01<00:02, 200.44it/s]
+ 46%|████▋     | 336/725 [00:01<00:01, 213.64it/s]
+ 50%|████▉     | 361/725 [00:01<00:01, 218.75it/s]
+ 53%|█████▎    | 383/725 [00:01<00:01, 218.11it/s]
+ 57%|█████▋    | 410/725 [00:02<00:01, 229.59it/s]
+ 60%|██████    | 435/725 [00:02<00:01, 231.65it/s]
+ 63%|██████▎   | 459/725 [00:02<00:01, 222.47it/s]
+ 66%|██████▋   | 482/725 [00:02<00:01, 207.55it/s]
+ 69%|██████▉   | 503/725 [00:02<00:01, 207.18it/s]
+ 72%|███████▏  | 524/725 [00:02<00:01, 194.22it/s]
+ 75%|███████▌  | 544/725 [00:02<00:01, 178.36it/s]
+ 78%|███████▊  | 565/725 [00:02<00:00, 185.32it/s]
+ 81%|████████  | 586/725 [00:02<00:00, 191.43it/s]
+ 84%|████████▍ | 611/725 [00:03<00:00, 206.82it/s]
+ 88%|████████▊ | 636/725 [00:03<00:00, 216.08it/s]
+ 91%|█████████ | 659/725 [00:03<00:00, 219.34it/s]
+ 94%|█████████▍| 685/725 [00:03<00:00, 230.67it/s]
+ 98%|█████████▊| 709/725 [00:03<00:00, 217.99it/s]
+100%|██████████| 725/725 [00:03<00:00, 203.06it/s]
+{
+  "dataset": "gc",
+  "policy": "risk_budget_global_feature_sparse",
+  "interval": 12,
+  "strict_coverage": false,
+  "requested_start": 25,
+  "actual_start_frames": [
+    25
+  ],
+  "simulate_seconds": [
+    4.114382963627577
+  ],
+  "position_error_budget": 0.05,
+  "graph_risk_weight": 0.25,
+  "risk_event_interval": 1,
+  "risk_graph_interval": 1,
+  "risk_check_interval": 12,
+  "safety_distance": 0.5,
+  "safety_risk_weight": 0.0,
+  "refresh_stats": [
+    {
+      "policy": "risk_budget_global_feature_sparse",
+      "coverage_bound": 24,
+      "max_cache_age": 128,
+      "dependency_layers": 2,
+      "total_steps": 725,
+      "model_calls": 285,
+      "refreshed_targets": 1938,
+      "reused_targets": 18592,
+      "forced_targets": 129,
+      "threshold_targets": 0,
+      "graph_change_targets": 0,
+      "error_trigger_targets": 0,
+      "risk_trigger_targets": 0,
+      "max_error_bound": 0.0,
+      "max_context_risk": 0.0,
+      "local_source_nodes": 2515,
+      "local_edges": 15090,
+      "max_observed_age": 12,
+      "graph_risk_checks": 0,
+      "deferred_event_targets": 0,
+      "risk_checks": 0,
+      "refresh_target_fraction": 0.09439844130540673
+    }
+  ]
+}
