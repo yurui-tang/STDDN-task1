@@ -1,0 +1,13 @@
+{
+  "policy": "risk_budget_global_feature_sparse",
+  "dependency_layers": 2,
+  "position_error_budget": 0.5,
+  "graph_risk_weight": 0.0,
+  "safety_risk_weight": 0.0,
+  "datasets": {
+    "gc": {"max_cache_age": 24, "risk_event_interval": 24, "risk_graph_interval": 24, "risk_check_interval": 24},
+    "ucy": {"max_cache_age": 24, "risk_event_interval": 24, "risk_graph_interval": 24, "risk_check_interval": 24},
+    "eth": {"max_cache_age": 16, "risk_event_interval": 16, "risk_graph_interval": 16, "risk_check_interval": 16},
+    "hotel": {"max_cache_age": 64, "risk_event_interval": 64, "risk_graph_interval": 64, "risk_check_interval": 64}
+  }
+}

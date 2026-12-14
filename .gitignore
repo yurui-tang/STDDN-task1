@@ -38,3 +38,8 @@ _compare_efficiency_source/
 # Keep measured experiment logs under the evidence directory
 !docs/measured_results/
 !docs/measured_results/*.log
+
+*.tar.gz
+*.partial
+src/stddn/data/temp_mytestscript.py
+*.zip
