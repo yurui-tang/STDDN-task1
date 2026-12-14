@@ -30,7 +30,7 @@ finetune: True
 resume: False
 total_epochs: 160
 data_config: configs/data_configs/data_finetune_ucy.yaml
-rebuild_dataset: True
+rebuild_dataset: False
 data_dict_path:  dataset_built/pretrain_ucy_0403_trainonreal_mt_fn10_t3v1.pkl
 
 # dataset_built/pretrain_ucy_0119_trainonreal_mt_fn10.pkl
@@ -78,3 +78,4 @@ fused_v: False
 node_embed_dim: 10
 phys_embed_dim: 16
 fusion_embed_dim: 8
+

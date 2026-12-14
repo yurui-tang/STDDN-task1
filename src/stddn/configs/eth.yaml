@@ -34,7 +34,7 @@ finetune: True
 resume: False
 total_epochs: 200
 data_config:  ./configs/data_configs/data_finetune_eth.yaml
-rebuild_dataset: True
+rebuild_dataset: False
 data_dict_path: ./dataset_built/pretrain_eth_1104_trainonreal_mt_fn10_t3v1.pkl
 
 finetune_trainmode: multistep # singlestep/multistep
@@ -77,3 +77,4 @@ fused_v: False
 node_embed_dim: 5
 phys_embed_dim: 16
 fusion_embed_dim: 16
+

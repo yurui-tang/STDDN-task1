@@ -34,7 +34,7 @@ finetune: True
 resume: False
 total_epochs: 200
 data_config:  ./configs/data_configs/data_finetune_gc.yaml
-rebuild_dataset: True
+rebuild_dataset: False
 data_dict_path: ./dataset_built/pretrain_gc_1104_trainonreal_mt_fn10_t3v1.pkl
 finetune_trainmode: multistep # singlestep/multistep
 time_decay: 0.9
