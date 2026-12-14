@@ -11,16 +11,33 @@ from torchdiffeq import odeint
 # from torchdiffeq import odeint_adjoint as odeint
 from data.data import Pedestrians, RawData
 from on_demand import RefreshController
-from target_refresh import TargetRefreshController, run_local_model
+from target_refresh import (
+    TargetRefreshController, TARGET_POLICIES, build_local_inputs, run_local_model
+)
 
 def clear_nan(tensor:torch.Tensor):
     tensor[tensor.isnan()]=0
     return tensor
 
 def _is_target_policy(config):
-    return getattr(config, "refresh_policy", "baseline") in {
-        "target_adaptive", "target_periodic"
-    }
+    return getattr(config, "refresh_policy", "baseline") in TARGET_POLICIES
+
+
+def _destination_acceleration(self_feature, tau):
+    desired_speed = self_feature[..., -1].unsqueeze(-1)
+    dest_norm = torch.norm(self_feature[..., :2], p=2, dim=-1, keepdim=True)
+    safe_norm = torch.where(dest_norm == 0, torch.ones_like(dest_norm), dest_norm)
+    dest_direction = self_feature[..., :2] / safe_norm
+    return (desired_speed * dest_direction - self_feature[..., 2:4]) / tau
+
+
+def _model_destination_acceleration(self_feature, tau):
+    """Match the decoder's zero-distance handling for cached decode."""
+    desired_speed = self_feature[..., -1].unsqueeze(-1)
+    dest_norm = torch.norm(self_feature[..., :2], p=2, dim=-1, keepdim=True)
+    safe_norm = torch.where(dest_norm == 0, torch.full_like(dest_norm, 0.1), dest_norm)
+    dest_direction = self_feature[..., :2] / safe_norm
+    return (desired_speed * dest_direction - self_feature[..., 2:4]) / tau
 
 
 def _new_pedestrian_flags(data):
@@ -681,11 +698,32 @@ class CoupledModel(nn.Module):
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
         target_policy = _is_target_policy(self.config)
+        safe_target_policy = getattr(self.config, "refresh_policy", "") == "target_adaptive_safe"
+        feature_cache_policy = getattr(self.config, "refresh_policy", "") in {
+            "paper_feature_sparse", "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode"
+        }
+        local_feature_cache_policy = getattr(self.config, "refresh_policy", "") in {
+            "paper_feature_sparse_local", "paper_feature_sparse_local_full_decode"
+        }
+        sparse_decode_policy = getattr(self.config, "refresh_policy", "") == "paper_feature_sparse_local"
         if target_policy:
             refresh_controller = TargetRefreshController.from_config(self.config, device=p_cur.device)
         else:
             refresh_controller = RefreshController.from_config(self.config, device=p_cur.device)
         cached_a_next = None
+        cached_interaction = None
+        cached_context = None
+        feature_time_emb = None
+        if feature_cache_policy:
+            # beta is fixed at zero in the acceleration simulator. Reusing the
+            # resulting [beta, sin(beta), cos(beta)] tensor removes one set of
+            # elementwise kernels from every decode step.
+            feature_time_emb = torch.zeros(
+                (p_cur.shape[0], p_cur.shape[1], 3),
+                dtype=p_cur.dtype,
+                device=p_cur.device,
+            )
+            feature_time_emb[..., 2] = 1
 
         for t in tqdm(range(t_start, data.num_frames)):
             p_res[..., t, :, :] = p_cur
@@ -698,15 +736,142 @@ class CoupledModel(nn.Module):
             if self.config.esti_goal == 'acce':
                 beta = 0.  # 归一化时间
                 beta = torch.full((p_cur.shape[0],), beta, device=p_cur.device)
-                refresh_controller.observe(
-                    t, p_cur, new_peds_flag[..., t, :] > 0
-                )
-                if target_policy:
+                if feature_cache_policy:
+                    active_mask = torch.isfinite(p_cur).all(dim=-1)
+                    refresh_mask, refresh_now = refresh_controller.paper_refresh_mask(
+                        t, active_mask
+                    )
+                    if refresh_now:
+                        (ped_features, obs_features, dest_features, near_ped_idx,
+                         neigh_ped_mask, near_obstacle_idx, neigh_obs_mask,
+                         geometry_count) = _refresh_target_geometry(
+                            ped, p_cur, v_cur, a_cur, dest_cur, obstacles, refresh_mask,
+                            ped_features, obs_features, dest_features, near_ped_idx,
+                            neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                        )
+                        full_context = (
+                            curr.detach(), neigh_ped_mask.detach(),
+                            self_feature.detach(), near_ped_idx.detach(),
+                            history_features.detach(), obstacles.detach(),
+                            near_obstacle_idx.detach(), neigh_obs_mask.detach()
+                        )
+                        if local_feature_cache_policy:
+                            local_inputs = build_local_inputs(
+                                a_cur, beta, full_context, refresh_mask,
+                                refresh_controller.dependency_layers
+                            )
+                            if local_inputs is None:
+                                local_cached_context = None
+                                source_count = 0
+                                edge_count = 0
+                            else:
+                                (local_x, local_beta, local_context,
+                                 target_local, source) = local_inputs
+                                local_time_emb = feature_time_emb.index_select(1, source)
+                                local_cached_context = self.pre_model.encode_cached_context(
+                                    local_x, local_beta, local_context,
+                                    time_emb=local_time_emb,
+                                )
+                                local_cached_context = tuple(
+                                    value.detach() if value is not None else None
+                                    for value in local_cached_context
+                                )
+                                target_index = torch.nonzero(
+                                    refresh_mask[0], as_tuple=False
+                                ).flatten()
+                                if cached_context is None:
+                                    cached_context = tuple(
+                                        torch.zeros(
+                                            (a_cur.shape[0], a_cur.shape[1], value.shape[-1]),
+                                            dtype=value.dtype,
+                                            device=value.device
+                                        ) if value is not None else None
+                                        for value in local_cached_context
+                                    )
+                                cached_context = tuple(
+                                    full_value.index_copy(
+                                        1, target_index,
+                                        local_value.index_select(1, target_local)
+                                    ) if full_value is not None and local_value is not None
+                                    else full_value
+                                    for full_value, local_value in zip(
+                                        cached_context, local_cached_context
+                                    )
+                                )
+                                source_count = int(source.numel())
+                                edge_count = int(local_context[3].shape[-1] * source_count)
+                        else:
+                            cached_context = self.pre_model.encode_cached_context(
+                                a_cur, beta, full_context
+                            )
+                            cached_context = tuple(
+                                value.detach() if value is not None else None
+                                for value in cached_context
+                            )
+                            source_count = int(refresh_mask.sum().item())
+                            edge_count = int(near_ped_idx.shape[-1] * source_count)
+                        refresh_controller.record_refresh(
+                            t, p_cur, v_cur, a_cur, refresh_mask,
+                            source_count, edge_count,
+                            neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask
+                        )
+                    active_index = torch.nonzero(
+                      active_mask[0] if feature_cache_policy
+                      else torch.isfinite(p_cur[0]).all(dim=-1),
+                    as_tuple=False
+                    ).flatten()
+                    if sparse_decode_policy:
+                        if active_index.numel() == 0:
+                            a_next = torch.zeros_like(a_cur)
+                        else:
+                            active_context = (
+                                None, None, self_feature[:, active_index], None,
+                                None, None, None, None
+                            )
+                            active_cached_context = tuple(
+                                value[:, active_index] if value is not None else None
+                                for value in cached_context
+                            )
+                            active_time_emb = feature_time_emb.index_select(1, active_index)
+                            active_dest_force = _model_destination_acceleration(
+                                self_feature[:, active_index], self.tau
+                            )
+                            model_output = self.pre_model.decode_cached_context(
+                                a_cur[:, active_index], beta, active_context,
+                                active_cached_context,
+                                time_emb=active_time_emb,
+                                pred_acc_dest=active_dest_force,
+                            )
+                            active_output = (
+                                model_output[0]
+                                if isinstance(model_output, tuple)
+                                else model_output
+                            )
+                            a_next = torch.zeros_like(a_cur)
+                            a_next.index_copy_(1, active_index, active_output)
+                    else:
+                        model_output = self.pre_model.decode_cached_context(
+                            a_cur, beta, full_context, cached_context,
+                            time_emb=feature_time_emb,
+                            pred_acc_dest=_model_destination_acceleration(
+                                self_feature, self.tau
+                            ),
+                        )
+                        a_next = model_output[0] if isinstance(model_output, tuple) else model_output
+                elif target_policy:
+                    refresh_controller.observe(
+                        t, p_cur, new_peds_flag[..., t, :] > 0
+                    )
                     refresh_mask = refresh_controller.target_refresh_mask(
                         t, p_cur, v_cur, a_cur, new_peds_flag[..., t, :] > 0,
                         near_ped_idx, neigh_ped_mask
                     )
-                    if cached_a_next is None:
+                    if safe_target_policy:
+                        pred_acc_dest_current = _destination_acceleration(self_feature, self.tau)
+                        cache_empty = cached_interaction is None
+                    else:
+                        cache_empty = cached_a_next is None
+                    if cache_empty:
                         refresh_mask = torch.isfinite(p_cur).all(dim=-1)
                     refresh_now = bool(refresh_mask.any().item())
                     if refresh_now:
@@ -720,36 +885,94 @@ class CoupledModel(nn.Module):
                                          near_obstacle_idx.detach(), neigh_obs_mask.detach()),
                                 nei_list=None, t=None
                             )
-                            a_next = model_output[0] if isinstance(model_output, tuple) else model_output
+                            a_next_raw = model_output[0] if isinstance(model_output, tuple) else model_output
                             source_count = int(refresh_mask.shape[-1])
                             edge_count = int(near_ped_idx.shape[-1] * source_count)
                         else:
-                            (ped_features, obs_features, dest_features, near_ped_idx,
-                             neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, _) = _refresh_target_geometry(
-                                ped, p_cur, v_cur, a_cur, dest_cur, obstacles, refresh_mask,
-                                ped_features, obs_features, dest_features, near_ped_idx,
-                                neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                            if safe_target_policy:
+                                dependency_layers = refresh_controller.dependency_layers
+                                for _ in range(2):
+                                    source_mask = TargetRefreshController.source_closure(
+                                        refresh_mask, near_ped_idx, neigh_ped_mask, dependency_layers
+                                    )
+                                    (ped_features, obs_features, dest_features, near_ped_idx,
+                                     neigh_ped_mask, near_obstacle_idx, neigh_obs_mask,
+                                     geometry_count) = _refresh_target_geometry(
+                                        ped, p_cur, v_cur, a_cur, dest_cur, obstacles, source_mask,
+                                        ped_features, obs_features, dest_features, near_ped_idx,
+                                        neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                                    )
+                                model_output, source_count, edge_count = run_local_model(
+                                    self.pre_model, a_cur, beta,
+                                    (curr.detach(), neigh_ped_mask.detach(),
+                                     self_feature.detach(), near_ped_idx.detach(),
+                                     history_features.detach(), obstacles.detach(),
+                                     near_obstacle_idx.detach(), neigh_obs_mask.detach()),
+                                    refresh_mask, refresh_controller.dependency_layers
+                                )
+                                a_next_raw = model_output
+                            elif getattr(self.config, "refresh_policy", "") == "paper_sparse":
+                                # Match the paper method. Rebuild only active target rows,
+                                # then run the original full-slot model on the cached layout.
+                                (ped_features, obs_features, dest_features, near_ped_idx,
+                                 neigh_ped_mask, near_obstacle_idx, neigh_obs_mask,
+                                 geometry_count) = _refresh_target_geometry(
+                                    ped, p_cur, v_cur, a_cur, dest_cur, obstacles, refresh_mask,
+                                    ped_features, obs_features, dest_features, near_ped_idx,
+                                    neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                                )
+                                model_output = self.pre_model(
+                                    x=a_cur, beta=beta,
+                                    context=(curr.detach(), neigh_ped_mask.detach(),
+                                             self_feature.detach(), near_ped_idx.detach(),
+                                             history_features.detach(), obstacles.detach(),
+                                             near_obstacle_idx.detach(), neigh_obs_mask.detach()),
+                                    nei_list=None, t=None
+                                )
+                                a_next_raw = model_output[0] if isinstance(model_output, tuple) else model_output
+                                source_count = int(refresh_mask.sum().item())
+                                edge_count = int(near_ped_idx.shape[-1] * source_count)
+                            else:
+                                (ped_features, obs_features, dest_features, near_ped_idx,
+                                 neigh_ped_mask, near_obstacle_idx, neigh_obs_mask,
+                                 geometry_count) = _refresh_target_geometry(
+                                    ped, p_cur, v_cur, a_cur, dest_cur, obstacles, refresh_mask,
+                                    ped_features, obs_features, dest_features, near_ped_idx,
+                                    neigh_ped_mask, near_obstacle_idx, neigh_obs_mask, args
+                                )
+                                model_output, source_count, edge_count = run_local_model(
+                                    self.pre_model, a_cur, beta,
+                                    (curr.detach(), neigh_ped_mask.detach(),
+                                     self_feature.detach(), near_ped_idx.detach(),
+                                     history_features.detach(), obstacles.detach(),
+                                     near_obstacle_idx.detach(), neigh_obs_mask.detach()),
+                                    refresh_mask, refresh_controller.dependency_layers
+                                )
+                                a_next_raw = model_output
+                        if safe_target_policy:
+                            if cached_interaction is None:
+                                cached_interaction = torch.zeros_like(a_next_raw)
+                            interaction = a_next_raw - pred_acc_dest_current
+                            cached_interaction = torch.where(
+                                refresh_mask.unsqueeze(-1), interaction.detach(), cached_interaction
                             )
-                            model_output, source_count, edge_count = run_local_model(
-                                self.pre_model, a_cur, beta,
-                                (curr.detach(), neigh_ped_mask.detach(),
-                                 self_feature.detach(), near_ped_idx.detach(),
-                                 history_features.detach(), obstacles.detach(),
-                                 near_obstacle_idx.detach(), neigh_obs_mask.detach()),
-                                refresh_mask, getattr(args, "egnn_layers", 2)
+                            a_next = cached_interaction + pred_acc_dest_current
+                        else:
+                            if cached_a_next is None:
+                                cached_a_next = torch.zeros_like(a_next_raw)
+                            cached_a_next = torch.where(
+                                refresh_mask.unsqueeze(-1), a_next_raw.detach(), cached_a_next
                             )
-                            a_next = model_output
-                        if cached_a_next is None:
-                            cached_a_next = torch.zeros_like(a_next)
-                        cached_a_next = torch.where(
-                            refresh_mask.unsqueeze(-1), a_next.detach(), cached_a_next
-                        )
-                        a_next = cached_a_next
+                            a_next = cached_a_next
                         refresh_controller.record_refresh(
-                            t, p_cur, v_cur, a_cur, refresh_mask, source_count, edge_count
+                            t, p_cur, v_cur, a_cur, refresh_mask, source_count, edge_count,
+                            neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask
                         )
                     else:
-                        a_next = cached_a_next
+                        if safe_target_policy:
+                            a_next = cached_interaction + pred_acc_dest_current
+                        else:
+                            a_next = cached_a_next
                 else:
                     refresh_now = refresh_controller.should_refresh(
                         t, p_cur, v_cur, a_cur
@@ -778,12 +1001,10 @@ class CoupledModel(nn.Module):
                 #     pdb.set_trace()
                 # dest force part
                 self_feature = self_feature
-                desired_speed = self_feature[..., -1].unsqueeze(-1)
-                temp = torch.norm(self_feature[..., :2], p=2, dim=-1, keepdim=True)
-                temp_ = temp.clone()
-                temp_[temp_ == 0] = temp_[temp_ == 0] + 0.1  # to avoid zero division
-                dest_direction = self_feature[..., :2] / temp_  # des,direction
-                pred_acc_dest = (desired_speed * dest_direction - self_feature[..., 2:4]) / self.tau
+                if safe_target_policy:
+                    pred_acc_dest = pred_acc_dest_current
+                else:
+                    pred_acc_dest = _destination_acceleration(self_feature, self.tau)
                 pred_acc_ped = a_next - pred_acc_dest
                 if t < data.num_frames - 1:
                     dest_force_res[..., t + 1, :, :] = pred_acc_dest
