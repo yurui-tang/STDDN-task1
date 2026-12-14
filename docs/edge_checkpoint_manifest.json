@@ -1,0 +1,6 @@
+{
+  "sha256": "78ce6aac67452bfc7538927415bb86d8097d4f15e08e16c1b0c37afeb6934f99",
+  "checkpoint": "edge_interaction_state_error_risk_v4_e025.pth",
+  "role": "edge interaction-state predictor for depth candidate",
+  "source": "src/depth_exploration/extracted_v2/recovered_edge_state_v4/edge_interaction_state_error_risk_v4_e025.pth"
+}
