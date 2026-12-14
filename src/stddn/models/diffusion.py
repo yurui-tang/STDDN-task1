@@ -197,7 +197,7 @@ class ped_inter_geometric_cond_w_history(Module):
         return output_ped + pred_acc_dest, None
 
 
-    def encode_cached_context(self, x, beta, context: tuple, time_emb=None):
+    def encode_cached_context(self, x, beta, context: tuple, time_emb=None, trim_terminal=False):
         hist_feature = context[4]
         hist_embedded = self.dropout1(self.relu1(self.history_encoder(hist_feature)))
         origin_shape = hist_embedded.shape
@@ -211,7 +211,7 @@ class ped_inter_geometric_cond_w_history(Module):
         if time_emb is None:
             beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
             time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
-        acce_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb)
+        acce_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb, trim_terminal=trim_terminal)
         cached_ctx_emb = torch.cat((acce_emb, hist_embedded), dim=-1)
         return acce_emb, hist_embedded, cached_ctx_emb
 
@@ -309,7 +309,7 @@ class ped_inter_geometric_cond_w_obs_w_history(Module):
         return output_ped + pred_acc_dest, None
 
 
-    def encode_cached_context(self, x, beta, context: tuple, time_emb=None):
+    def encode_cached_context(self, x, beta, context: tuple, time_emb=None, trim_terminal=False):
         hist_feature = context[4]
         hist_embedded = self.dropout1(self.relu1(self.history_encoder(hist_feature)))
         origin_shape = hist_embedded.shape
@@ -323,13 +323,13 @@ class ped_inter_geometric_cond_w_obs_w_history(Module):
         if time_emb is None:
             beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
             time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
-        ped_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb)
+        ped_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb, trim_terminal=trim_terminal)
         obs_emb = None
         if self.has_obstacles:
             obs_features = context[5]
             near_obstacle_idx = context[6]
             neigh_obs_mask = context[7]
-            obs_emb = self.egnn_obs([ped_features, obs_features, neigh_obs_mask, near_obstacle_idx], time_emb)
+            obs_emb = self.egnn_obs([ped_features, obs_features, neigh_obs_mask, near_obstacle_idx], time_emb, trim_terminal=trim_terminal)
         cached_ctx_emb = (
             torch.cat((hist_embedded, ped_emb, obs_emb), dim=-1)
             if self.has_obstacles

@@ -62,6 +62,36 @@ def history_context(net, cached, history):
     raise ValueError('Unsupported context layout')
 
 
+class RefreshEncoder:
+    """Replay the fixed-size neural encoder when a variable-size refresh is due."""
+    def __init__(self, net, beta, time, cfg):
+        self.net, self.beta, self.time = net, beta, time
+        self.trim = cfg.trim_terminal
+        self.capture = cfg.capture_encoder
+        self.calls = 0
+        self.graph = None
+
+    def encode(self, ctx):
+        return self.net.encode_cached_context(ctx[0][..., 4:6], self.beta, ctx,
+                                              time_emb=self.time, trim_terminal=self.trim)
+
+    def __call__(self, inputs):
+        self.calls += 1
+        if not self.capture or self.calls < 3:
+            return self.encode(inputs)
+        if self.graph is None:
+            self.ctx = tuple(x.clone() for x in inputs)
+            self.graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(self.graph, stream=torch.cuda.current_stream()):
+                self.outputs = self.encode(self.ctx)
+        else:
+            for i in (0, 1, 3, 4, 6, 7):
+                # self features (2) are consumed in the live decoder, obstacles (5) are fixed.
+                self.ctx[i].copy_(inputs[i])
+        self.graph.replay()
+        return self.outputs
+
+
 def simulate_depth(model, data, start):
     from models.st_model import (_model_destination_acceleration as force,
                                  _new_pedestrian_flags, _refresh_target_geometry)
@@ -87,6 +117,7 @@ def simulate_depth(model, data, start):
     time = p.new_zeros((*p.shape[:-1], 3))
     time[..., 2] = 1
     decoder = Decoder(model.pre_model, time, cfg.split_decoder)
+    encoder = RefreshEncoder(model.pre_model, beta, time, cfg)
     # Columns: next position, velocity, acceleration, diagnostic goal and interaction forces.
     trace = p.new_zeros((1, terminal + 1, p.size(1), 10))
     trace[:, :start+1, :, :6] = torch.cat([x[:, :start+1] for x in
@@ -172,7 +203,7 @@ def simulate_depth(model, data, start):
                     sources = controller.source_closure(mask, geom[3], geom[4], controller.dependency_layers)
                     *geom, _ = _refresh_target_geometry(ped, p, v, a, dst, data.obstacles, sources, *geom, cfg)
                     context = (curr, geom[4], sf, geom[3], history, data.obstacles, geom[5], geom[6])
-                    encoded = model.pre_model.encode_cached_context(a, beta, context, time_emb=time)
+                    encoded = encoder(context)
                     history_frames.append(t)
                     decoder.refresh(encoded[-1])
                 count = int(mask.sum()) if full else 0
@@ -198,7 +229,8 @@ def simulate_depth(model, data, start):
     model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
                                     graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
     stats = model.last_refresh_stats
-    stats.update(branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,
+    stats.update(trim_terminal=cfg.trim_terminal, capture_encoder=cfg.capture_encoder,
+                 branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,
                  model_calls=len(spatial_frames), history_calls=len(history_frames),
                  outer_opportunities=len(refresh_frames), drift_scores=drift_scores,
                  branch_budget=cfg.branch_budget if branch == 'guard' else None)

@@ -166,7 +166,7 @@ class ConvEGNN3(nn.Module):
             nn.Linear(in_dim+hid_dim, hid_dim), nn.SiLU(),
             nn.Linear(hid_dim, hid_dim))
     
-    def forward(self, ped_features, h_st, h_neigh, rela_features, neigh_mask):
+    def forward(self, ped_features, h_st, h_neigh, rela_features, neigh_mask, hidden_only=False):
         """
             ped_features: [bs, N, 6]
             h_st: [bs, N, dim_h]
@@ -175,7 +175,7 @@ class ConvEGNN3(nn.Module):
             neigh_index: [bs, N, k]
         """
         dists = torch.norm(rela_features[..., :2], dim=-1) # bs, N, k
-        neigh_num = neigh_mask.sum(dim=-1) # bs, N
+
         
         # compute messages
         tmp = torch.cat([h_st.unsqueeze(-2).repeat((1, 1, dists.shape[-1], 1)), 
@@ -185,6 +185,11 @@ class ConvEGNN3(nn.Module):
         # update in ver3
         m_ij[~neigh_mask.bool()] = 0.
         
+        # For the last layer of a hidden-state encoder, the coordinate
+        # branch has no path to the returned embedding or to the next tick.
+        if hidden_only:
+            return None, h_st + self.f_h(torch.cat([h_st, m_ij.sum(dim=-2)], dim=-1))
+        neigh_num = neigh_mask.sum(dim=-1)
         # predict edges
         agg = rela_features[..., :2] * self.f_x(m_ij) # bs, N, k, 2
         # agg[~neigh_mask.bool()] = 0. # bs, N, k, 2 # deleted in ver3
@@ -231,7 +236,7 @@ class ConvEGNN3_obs(nn.Module):
             nn.Linear(in_dim+hid_dim, hid_dim), nn.SiLU(),
             nn.Linear(hid_dim, hid_dim))
     
-    def forward(self, ped_features, h_st_ped, rela_features, neigh_mask):
+    def forward(self, ped_features, h_st_ped, rela_features, neigh_mask, hidden_only=False):
         """
             ped_features: [bs, N, 6]
             h_st_ped: [bs, N, dim_h]
@@ -239,7 +244,7 @@ class ConvEGNN3_obs(nn.Module):
             neigh_mask: [bs, N, k]
         """
         dists = torch.norm(rela_features[..., :2], dim=-1) # bs, N, k
-        neigh_num = neigh_mask.sum(dim=-1) # bs, N
+
         
         # compute messages
         tmp = torch.cat([h_st_ped.unsqueeze(-2).repeat((1, 1, dists.shape[-1], 1)), dists.unsqueeze(-1)], dim=-1) #bs, N, k, dim_h*2+1
@@ -248,6 +253,11 @@ class ConvEGNN3_obs(nn.Module):
         # update in ver3
         m_ij[~neigh_mask.bool()] = 0.
         
+        # For the last layer of a hidden-state encoder, the coordinate
+        # branch has no path to the returned embedding or to the next tick.
+        if hidden_only:
+            return None, h_st_ped + self.f_h(torch.cat([h_st_ped, m_ij.sum(dim=-2)], dim=-1))
+        neigh_num = neigh_mask.sum(dim=-1)
         # predict edges
         agg = rela_features[..., :2] * self.f_x(m_ij) # bs, N, k, 2
         # agg[~neigh_mask.bool()] = 0. # bs, N, k, 2
@@ -1036,7 +1046,7 @@ class NetEGNN_hid2(nn.Module, DATA.Pedestrians):
         if cuda: self.cuda()
         self.cuda = cuda
     
-    def forward(self, context, k_emb):
+    def forward(self, context, k_emb, trim_terminal=False):
         """
             context: (list), 
                 [0]ped_features (bs, N, 6), 
@@ -1095,7 +1105,8 @@ class NetEGNN_hid2(nn.Module, DATA.Pedestrians):
             #print('relative_features',relative_features.isnan().sum())
             
             #ped_features, h_st = model(ped_features, h_st, h_neigh, relative_features, neigh_mask)
-            ped_features, h_st = model(torch.cat((ped_features[...,:4], acce), dim=-1), h_st, h_neigh, relative_features, neigh_mask)
+            ped_features, h_st = model(torch.cat((ped_features[...,:4], acce), dim=-1), h_st, h_neigh, relative_features, neigh_mask,
+                hidden_only=trim_terminal and i == len(self.gnn) - 1)
             #print('acce',ped_features[...,4:].isnan().sum())
             #print('h_st',h_st.isnan().sum())
 
@@ -1128,7 +1139,7 @@ class NetEGNN_hid_obs2(nn.Module, DATA.Pedestrians):
         if cuda: self.cuda()
         self.cuda = cuda
     
-    def forward(self, context, k_emb):
+    def forward(self, context, k_emb, trim_terminal=False):
         """
             context: (list), 
                 [0]ped_features (bs, N, 6), 
@@ -1187,7 +1198,8 @@ class NetEGNN_hid_obs2(nn.Module, DATA.Pedestrians):
             # print('h_neigh',h_neigh.isnan().sum())
             #print('relative_features',relative_features.isnan().sum())
             
-            ped_features, h_st_ped = model(torch.cat((ped_features[...,:4], acce), dim=-1), h_st_ped, relative_features, neigh_mask)
+            ped_features, h_st_ped = model(torch.cat((ped_features[...,:4], acce), dim=-1), h_st_ped, relative_features, neigh_mask,
+                hidden_only=trim_terminal and i == len(self.gnn) - 1)
             #print('acce',ped_features[...,4:].isnan().sum())
             #print('h_st',h_st.isnan().sum())
 

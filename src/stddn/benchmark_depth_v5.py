@@ -19,7 +19,8 @@ POLICIES = {'baseline': 'baseline', 'paper': 'paper_feature_sparse', 'risk': RIS
 
 
 BRANCH = {'skip': 'skip', 'temporal': 'temporal', 'guard': 'guard', 'guard_tight': 'guard'}
-FAST = ('eager', 'split', 'graph', 'graph_split', *BRANCH)
+CORE = ('trim', 'replay', 'core')
+FAST = ('eager', 'split', 'graph', 'graph_split', *BRANCH, *CORE)
 POLICIES.update({name: RISK['policy'] for name in FAST})
 
 
@@ -29,9 +30,11 @@ def config_for(dataset, method):
                        q['max_cache_age'], RISK['position_error_budget'], RISK['graph_risk_weight'],
                        q['risk_event_interval'], q['risk_graph_interval'], q['risk_check_interval'],
                        0.5, RISK['safety_risk_weight'])
+    cfg.trim_terminal = method in ('trim', 'core')
+    cfg.capture_encoder = method in ('replay', 'core')
     cfg.depth_rollout = method in FAST
     cfg.split_decoder = method in ('split', 'graph_split')
-    cfg.graph_rollout = method in ('graph', 'graph_split', *BRANCH)
+    cfg.graph_rollout = method in ('graph', 'graph_split', *BRANCH, *CORE)
     cfg.branch_policy = BRANCH.get(method, 'joint')
     cfg.branch_budget = 0.05 if method == 'guard_tight' else cfg.position_error_budget
     cfg.rebuild_dataset = False
@@ -92,7 +95,7 @@ def main(args):
                 cuda=torch.version.cuda, dtype=str(scene.position.dtype), model=type(model).__name__,
                 decoder=type(model.pre_model).__name__, checkpoint=sha(f'experiments/{cfg.exp_name}/train/best_model.pth'),
                 risk=RISK['datasets'][args.dataset], settings=vars(args),
-                source={f:sha(f) for f in ['models/st_model.py','models/diffusion.py','target_refresh.py',
+                source={f:sha(f) for f in ['models/st_model.py','models/egnn.py','models/diffusion.py','target_refresh.py',
                          'benchmark_depth_v5.py', 'configs/original_risk.json', f'configs/{args.dataset}.yaml',
                          'data/data.py'] + (['models/depth.py'] if Path('models/depth.py').exists() else [])})
     out = Path(args.output)
