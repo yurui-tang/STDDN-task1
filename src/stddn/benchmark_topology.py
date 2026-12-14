@@ -23,7 +23,9 @@ def execute(trainer, scene, start, m, p):
     torch.cuda.synchronize()
     begin = time.perf_counter()
     method = m.split("_")[0]
-    k = 16 if "_" not in m else int(m.split("_")[1])
+    if method in ("joint", "messages", "temporal", "features", "oracleh") and "_" in m:
+        p = int(m.split("_")[1])
+    k = int(m.split("_")[1]) if m.startswith("candidates_") else 16
     with torch.cuda.stream(stream):
         traj, fg, fi = rollout(trainer.model, data, start, method, p, k)
     torch.cuda.synchronize()
@@ -61,6 +63,13 @@ def bench(args, trainer, scene, start, clip):
     data = fresh_batch(trainer, scene)
     inj = _observation_flags(data, cfg, _new_pedestrian_flags(data))[0].bool()
     inj[: start + 1] = False
+    from transport_v8 import restore
+
+    weights = f"records/{args.dataset}_830.pt"
+    trainer.model.config.proxy = restore(weights)
+    meta["weights"] = sha(weights)
+    for name in ["message_v10.py", "transport_v8.py"]:
+        meta["source"][name] = sha(name)
     refs = {}
     samples = []
     paths = {}
@@ -109,6 +118,10 @@ def bench(args, trainer, scene, start, clip):
                 mismatch=int((x.isfinite() != y.isfinite()).sum()),
                 max_abs=float((x - y).abs().nan_to_num().max()),
             )
+        for k in ("vel", "acc"):
+            a, b = [first[z][k] for z in ("full", "live")]
+            keep = first["full"]["mask"].bool()
+            torch.testing.assert_close(a[keep], b[keep], rtol=0, atol=0, equal_nan=True)
         print("CHECK", checks, flush=True)
         meta["equivalence"] = checks
     if "full" not in refs:

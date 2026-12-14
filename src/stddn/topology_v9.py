@@ -49,7 +49,16 @@ def rollout(model, data, start, mode, period, width=16):
         or period < 1
     ):
         raise ValueError("eval batch 1 only")
-    if mode not in ("live", "frozen", "candidates", "features", "hybrid"):
+    if mode not in (
+        "live",
+        "frozen",
+        "candidates",
+        "features",
+        "joint",
+        "temporal",
+        "messages",
+        "oracleh",
+    ):
         raise ValueError(mode)
     cfg = model.config
     net = model.pre_model
@@ -94,6 +103,12 @@ def rollout(model, data, start, mode, period, width=16):
     obs_idx = cached_idx.new_empty(1, n, min(cfg.topk_obs, obs.shape[-2]))
     obs_mask = torch.empty_like(obs_idx, dtype=p.dtype)
 
+    transport = None
+    if mode in ("joint", "temporal", "messages", "oracleh"):
+        from message_v10 import Messages
+
+        transport = Messages(net, n, p, mode, getattr(cfg, "proxy", None))
+
     def encode(rebuild):
         if mode == "candidates":
             if rebuild:
@@ -126,10 +141,14 @@ def rollout(model, data, start, mode, period, width=16):
         ctx = (state, mask, sf, ix, history, obs, obs_idx, obs_mask)
         rep = net.encode_cached_context(a, beta, ctx, time_emb=time, trim_terminal=True)
         decoder.refresh(rep[-1])
+        if transport:
+            transport.anchor(rep, history)
 
     def step(rebuild):
-        if rebuild or mode != "features":
+        if rebuild or (mode != "features" and not transport):
             encode(rebuild)
+        elif transport:
+            decoder.refresh(transport.current(history, v, a, time, decoder.static))
         read = cursor.clamp_max(end - 1)
 
         def at(x):
@@ -170,25 +189,31 @@ def rollout(model, data, start, mode, period, width=16):
 
     graphs = {}
     counts = {True: 0, False: 0}
-    for t in range(start, end):
-        fire = t == start or t % period == 0 or mode == "live"
-        if fire:
-            age.append(t)
-        if counts[fire] < 2:
-            step(fire)
-        else:
-            if fire not in graphs:
-                graphs[fire] = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(graphs[fire], stream=torch.cuda.current_stream()):
-                    step(fire)
-            graphs[fire].replay()
-        counts[fire] += 1
+    try:
+        for t in range(start, end):
+            fire = t == start or t % period == 0 or mode == "live"
+            if fire:
+                age.append(t)
+            if counts[fire] < 2:
+                step(fire)
+            else:
+                if fire not in graphs:
+                    graphs[fire] = torch.cuda.CUDAGraph()
+                    with torch.cuda.graph(
+                        graphs[fire], stream=torch.cuda.current_stream()
+                    ):
+                        step(fire)
+                graphs[fire].replay()
+            counts[fire] += 1
+    finally:
+        if transport:
+            transport.close()
     pos, vel, acc, fg, fi = [x.contiguous() for x in trace[:, :-1].split(2, dim=-1)]
     mask = ~pos[..., 0].isnan()
     mask[:, : start + 1] |= data.mask_p[:, : start + 1].bool()
     mask[:, :start] = data.mask_p[:, :start].bool()
     dst0 = data.destination.squeeze(0)
-    calls = len(age) if mode == "features" else end - start
+    calls = len(age) if mode == "features" or transport else end - start
     model.last_refresh_stats = dict(
         model_calls=calls, history_calls=calls, neighbor_updates=age
     )
