@@ -110,8 +110,13 @@ def simulate_depth(model, data, start):
     entry = _new_pedestrian_flags(data).bool()
     observation = _observation_flags(data, cfg, entry).bool()
     remember_goal = getattr(cfg, 'remember_goal', False)
-    clock = interaction = None
-    if getattr(cfg, 'clock_mode', None) == 'approach':
+    clock = interaction = adaptive = None
+    if getattr(cfg, 'clock_mode', None) == 'state':
+        from state_clock_v7 import make_state_clock
+        if cfg.branch_policy != 'joint' or not cfg.fixed_clock or cfg.history_stride:
+            raise ValueError('State clock requires the joint execution path and no parallel clock')
+        adaptive = make_state_clock(cfg.state_rule, entry, start, cfg.skip_frames - 1)
+    elif getattr(cfg, 'clock_mode', None) == 'approach':
         from refresh_clock import InteractionClock
         interaction = InteractionClock(cfg, entry, start, terminal)
     elif getattr(cfg, 'clock_mode', None):
@@ -188,7 +193,14 @@ def simulate_depth(model, data, start):
         return history.masked_fill(history.isnan(), 0.)
 
     for t in range(start, terminal):
-        if interaction is not None:
+        history_due = False
+        if adaptive is not None:
+            action = 'reuse'
+            if adaptive.check(t):
+                action = adaptive.decide(t, trace[0, t].cpu().numpy())
+            check = action == 'joint'
+            history_due = action == 'history'
+        elif interaction is not None:
             check = interaction.due(t, p, v, data.time_unit)
         elif clock is not None:
             check = t in clock
@@ -248,7 +260,7 @@ def simulate_depth(model, data, start):
                                           neigh_index=geom[3], neigh_mask=geom[4],
                                           goal_force=force(sf, model.tau) if remember_goal else None)
         # Repeat the temporal branch on its own clock without updating the cached graph.
-        if history_stride and t % history_stride == 0 and encoded is not None and history_frames[-1] != t:
+        if history_due or (history_stride and t % history_stride == 0 and encoded is not None and history_frames[-1] != t):
             decoder.refresh(history_context(model.pre_model, encoded, history_at(t)))
             history_frames.append(t)
         if cfg.graph_rollout and t > start + 2:
@@ -270,6 +282,8 @@ def simulate_depth(model, data, start):
     model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
                                     graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
     stats = model.last_refresh_stats
+    if adaptive is not None:
+        stats['state_decisions'] = adaptive.log
     if clock is not None:
         stats['scheduled_frames'] = sorted(clock)
     if interaction is not None:
