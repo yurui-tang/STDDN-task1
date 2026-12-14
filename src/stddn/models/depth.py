@@ -176,6 +176,17 @@ def simulate_depth(model, data, start):
     expired_checks = 0
     encoded = None
     branch = getattr(cfg, 'branch_policy', 'joint')
+    history_stride = getattr(cfg, 'history_stride', 0)
+    if history_stride and (branch != 'joint' or clock is None):
+        raise ValueError('Independent history updates require an explicit fixed or budget clock')
+
+    def history_at(t):
+        k = min(t-start, length)
+        history = trace[:, t-k+1:t+1, :, :6].transpose(1, 2)
+        if k < length:
+            history = torch.cat((hist0[..., k:, :], history), dim=-2)
+        return history.masked_fill(history.isnan(), 0.)
+
     for t in range(start, terminal):
         if interaction is not None:
             check = interaction.due(t, p, v, data.time_unit)
@@ -205,11 +216,7 @@ def simulate_depth(model, data, start):
             if refresh:
                 refresh_frames.append(t)
                 # Reconstruct the last H states once per refresh instead of shifting H at every tick.
-                k = min(t-start, length)
-                history = trace[:, t-k+1:t+1, :, :6].transpose(1, 2)
-                if k < length:
-                    history = torch.cat((hist0[..., k:, :], history), dim=-2)
-                history = history.masked_fill(history.isnan(), 0.)
+                history = history_at(t)
                 # The outer risk clock creates update opportunities. Branch ages are independent.
                 full = (branch == 'joint' or encoded is None or
                         t - spatial_frames[-1] >= 2 * controller.max_cache_age or
@@ -240,6 +247,10 @@ def simulate_depth(model, data, start):
                 controller.record_refresh(t, p, v, a, mask, count, count*geom[3].size(-1),
                                           neigh_index=geom[3], neigh_mask=geom[4],
                                           goal_force=force(sf, model.tau) if remember_goal else None)
+        # Repeat the temporal branch on its own clock without updating the cached graph.
+        if history_stride and t % history_stride == 0 and encoded is not None and history_frames[-1] != t:
+            decoder.refresh(history_context(model.pre_model, encoded, history_at(t)))
+            history_frames.append(t)
         if cfg.graph_rollout and t > start + 2:
             if graph is None:
                 graph = torch.cuda.CUDAGraph()

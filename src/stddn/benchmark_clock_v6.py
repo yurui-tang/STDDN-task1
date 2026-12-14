@@ -42,6 +42,7 @@ def setup(trainer, dataset, method, mode, period=None):
     cfg.clock_mode = None
     cfg.clock_period = period or RISK["datasets"][dataset]["max_cache_age"]
     cfg.phase = 0
+    cfg.history_stride = 0
     if "dense" in method:
         cfg.risk_check_interval = max(1, cfg.clock_period // 4)
     if base == "fixed":
@@ -52,6 +53,9 @@ def setup(trainer, dataset, method, mode, period=None):
                 "approach_half": 0.5,
                 "approach_double": 2.0,
             }[method]
+        elif method in ("graph1", "graph4", "graph8", "budget_graph1"):
+            cfg.clock_mode = "budget" if method == "budget_graph1" else "fixed"
+            cfg.history_stride = int(method[-1])
         elif method.startswith("phase"):
             cfg.clock_mode = "fixed"
             cfg.phase = int(method[5:])
@@ -195,6 +199,7 @@ def main(args):
                 observation=cfg.observation_mode,
             )
             for field in (
+                "history_calls",
                 "refresh_frames",
                 "scheduled_frames",
                 "approach_decisions",
