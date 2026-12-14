@@ -61,6 +61,7 @@ def rollout(model, data, start, mode, period, width=16):
         "direct",
         "response",
         "zero",
+        "cold",
     ):
         raise ValueError(mode)
     cfg = model.config
@@ -112,6 +113,10 @@ def rollout(model, data, start, mode, period, width=16):
 
         transport = Messages(net, n, p, mode, getattr(cfg, "proxy", None))
 
+    if mode == "cold":
+        from message_v10 import Messages
+
+        transport = Messages(net, n, p, "joint", cfg.proxy)
     if mode in ("response", "zero"):
         from response_v11 import Response, Zero
 
@@ -155,6 +160,11 @@ def rollout(model, data, start, mode, period, width=16):
             transport.anchor(rep, history, v, a)
         elif transport:
             transport.anchor(rep, history)
+            if mode == "cold":
+                # Never subtract a calibration error measured for an empty slot.
+                missing = ~torch.isfinite(p[..., :1])
+                transport.h.masked_fill_(missing, 0.0)
+                transport.base.masked_fill_(missing, 0.0)
 
     def step(rebuild):
         if rebuild or (mode != "features" and not transport):
@@ -231,13 +241,13 @@ def rollout(model, data, start, mode, period, width=16):
         history_calls=end - start if mode == "oracleh" else calls,
         proxy_calls=(
             end - start
-            if mode in ("joint", "temporal", "response", "zero")
+            if mode in ("joint", "temporal", "response", "zero", "cold")
             else end - start - calls
             if mode == "direct"
             else 0
         ),
         receiver_calls=end - start
-        if mode in ("joint", "messages", "oracleh", "direct", "zero")
+        if mode in ("joint", "messages", "oracleh", "direct", "zero", "cold")
         else calls,
         edge_calls=calls,
         neighbor_updates=age,

@@ -34,6 +34,7 @@ def execute(trainer, scene, start, m, p):
             "direct",
             "response",
             "zero",
+            "cold",
         )
         and "_" in m
     ):
