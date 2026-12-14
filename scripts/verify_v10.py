@@ -25,12 +25,13 @@ def digest(x):
 
 @lru_cache(None)
 def verify_source(ref, p, expected):
-    if p == "transport_v8.py" and ref != "spdiff":
+    if p == "transport_v8.py" and not ref.startswith("spdiff"):
         ref = "e9a66a4"
     folder = "stddn"
-    if ref == "spdiff":
-        ref = "d899aa9"
+    if ref.startswith("spdiff"):
+        ref = "d899aa9" if ref == "spdiff" else "4470eb6"
         if p not in (
+            "response_v11.py",
             "interval_v7.py",
             "message_v10.py",
             "refresh_clock.py",
@@ -180,15 +181,16 @@ def collate(xs):
     return out
 
 
-def transfer():
-    files = sorted((STORE / "spdiff").glob("*.json"))
+def transfer(group="spdiff"):
+    new = group == "spdiff11"
+    files = sorted((STORE / group).glob("*.json"))
     assert len(files) == 6
     ret = {}
     for d in ("gc", "ucy"):
         rows = defaultdict(list)
         checkpoints = set()
         for seed in (777, 778, 779):
-            x = read(STORE / "spdiff" / f"{d}_{seed}.json")
+            x = read(STORE / group / f"{d}_{seed}.json")
             checkpoints.add(x["checkpoint"])
             assert (
                 x["rng_verified"]
@@ -202,16 +204,22 @@ def transfer():
             )
             for f, h in x["files"].items():
                 if "/" not in f:
-                    verify_source("spdiff", f, h)
+                    verify_source(group, f, h)
             by = {r["method"]: r for r in x["samples"]}
             assert (
                 set(by)
-                == set("full fixed fixed4 messages joint delta direct oracleh".split())
+                == set(
+                    (
+                        "full response zero joint"
+                        if new
+                        else "full fixed fixed4 messages joint delta direct oracleh"
+                    ).split()
+                )
                 and by["full"]["mean_shift"] == 0
             )
             for k, r in by.items():
                 if k not in ("fixed4", "full"):
-                    assert r["refresh_frames"] == by["fixed"]["refresh_frames"]
+                    assert r["refresh_frames"] == by["joint"]["refresh_frames"]
                 assert (
                     r["seconds"] > 0
                     and r["common_n"] == by["full"]["common_n"]
@@ -242,9 +250,28 @@ def audit(groups):
     seen = {}
     n = 0
     for folder in groups:
-        if folder == "spdiff":
-            result[folder] = transfer()
-            print("spdiff 6")
+        if folder.startswith("spdiff"):
+            result[folder] = transfer(folder)
+            print(folder, 6)
+            continue
+        if folder == "diagnosis":
+            for d in DATA:
+                dg = read(STORE / f"diagnosis/{d}.json")
+                assert (
+                    dg["data"]
+                    == read(STORE / f"confirm/{d}_0_0.json")["meta"]["digest"]
+                )
+                for k, h in dg["source"].items():
+                    verify_source("4470eb6", k, h)
+                for mode in ["window", "entry"]:
+                    for k in ("joint", "response"):
+                        v = dg["modes"][mode]["controls"][k]
+                        assert (
+                            v["checked_prefix"] == dg["cut"]
+                            and v["changed_suffix"] > 0
+                            and v["period_one_equal"]
+                        )
+            print("diagnosis 4")
             continue
         where = STORE / folder
         items = EXTRA if folder == "extra" else [(d, 0) for d in DATA]
@@ -274,7 +301,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise ValueError("Run Python without -O")
     out = audit(
-        sys.argv[1:] or "pilot confirm extra entry seeds tangent spdiff".split()
+        sys.argv[1:]
+        or "pilot confirm extra entry seeds tangent spdiff spdiff11 diagnosis".split()
     )
     if not sys.argv[1:]:
         s = json.dumps(out, sort_keys=True, indent=1, allow_nan=False) + "\n"
