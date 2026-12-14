@@ -13,6 +13,8 @@ class FactoredSampler:
         self.proxy = None
         self.plain = False
         self.receivers = False
+        self.response = False
+        self.zero = False
         if refresh is not None and mode != "batched":
             raise ValueError("Temporal reuse requires the batched encoder")
         self.refresh = refresh
@@ -84,7 +86,25 @@ class FactoredSampler:
 
         if self.mode == "batched":
             if fresh:
-                if self.receivers:
+                if self.response:
+                    from response_v11 import Tangent, state_norms
+
+                    nodes = [Tangent(net.egnn)]
+                    if gc and net.has_obstacles:
+                        nodes.append(Tangent(net.egnn_obs))
+                    try:
+                        features = encode(time, True)
+                    finally:
+                        for b in nodes:
+                            b.close()
+                    live = torch.isfinite(context[0][..., :2]).all(-1, keepdim=True)
+                    self.J = torch.cat([b.jac for b in nodes], -1).masked_fill(
+                        ~live.unsqueeze(-1), 0.0
+                    )
+                    self.s = state_norms(
+                        context[0][..., 2:4], context[0][..., 4:6]
+                    ).nan_to_num()
+                elif self.receivers:
                     from message_v10 import Receiver
 
                     self.nodes = [Receiver(net.egnn, n, time, batch=k)]
@@ -98,7 +118,10 @@ class FactoredSampler:
                     live = torch.isfinite(context[0][..., :2]).all(-1, keepdim=True)
                     for b in self.nodes:
                         for buf in b.buffers:
-                            buf.masked_fill_(~live, 0.0)
+                            if self.zero:
+                                buf.zero_()
+                            else:
+                                buf.masked_fill_(~live, 0.0)
                     self.cached_h = h.masked_fill(~live, 0.0)
                 else:
                     features = encode(time, True)
@@ -111,7 +134,21 @@ class FactoredSampler:
                     raise RuntimeError("First physical step must refresh")
                 features = self.cache
                 # Keep the personal dynamics current and reuse only social/obstacle context.
-                if self.receivers:
+                if self.response:
+                    from response_v11 import state_norms
+
+                    width = h.size(-1)
+                    delta = (
+                        state_norms(context[0][..., 2:4], context[0][..., 4:6]) - self.s
+                    )
+                    state = features[..., width:] if gc else features[..., :-width]
+                    y = (
+                        state
+                        + self.J[..., 0, :] * delta[..., :1]
+                        + self.J[..., 1, :] * delta[..., 1:]
+                    )
+                    features = torch.cat((tile(h), y) if gc else (y, tile(h)), -1)
+                elif self.receivers:
                     state = tile(context[0])
                     node = [
                         b.current(state[..., 2:4], state[..., 4:6], time)

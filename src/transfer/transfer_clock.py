@@ -163,6 +163,12 @@ def main(a):
         ]
         n = ((a.seed - 777) * 3) % len(variants)
         methods = ["full"] + variants[n:] + variants[:n]
+    if a.response:
+        assert a.messages
+        report["files"]["response_v11.py"] = sha("response_v11.py")
+        variants = ["joint", "response", "zero"]
+        n = (a.seed - 777) % 3
+        methods = ["full"] + variants[n:] + variants[:n]
     for method in methods:
         model.get_heading_direction = (
             heading if a.extended and method != "heading_control" else original_heading
@@ -171,6 +177,8 @@ def main(a):
         clock = {
             "center": "fixed",
             "messages": "fixed",
+            "response": "fixed",
+            "zero": "fixed",
             "joint": "fixed",
             "oracleh": "fixed",
             "direct": "fixed",
@@ -202,9 +210,11 @@ def main(a):
                     refresh=gate,
                     fresh_history=method.startswith("graph") or method == "oracleh",
                 )
-            if method in ("messages", "joint", "oracleh", "direct"):
+            if method in ("messages", "joint", "oracleh", "direct", "zero"):
                 model.diffusion.sample.receivers = True
-            if method in ("delta", "plain", "joint", "direct"):
+            model.diffusion.sample.response = method == "response"
+            model.diffusion.sample.zero = method == "zero"
+            if method in ("delta", "plain", "joint", "direct", "zero", "response"):
                 model.diffusion.sample.proxy = proxy
                 model.diffusion.sample.plain = method in ("plain", "direct")
             pred, _, _ = model.generate_multistep_geo(
@@ -284,5 +294,6 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=777)
     p.add_argument("--centered", action="store_true")
     p.add_argument("--messages", action="store_true")
+    p.add_argument("--response", action="store_true")
     p.add_argument("--transport")
     main(p.parse_args())
