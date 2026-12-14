@@ -67,7 +67,7 @@ def main(a):
     start = cfg.skip_frames
     report = dict(
         args=vars(a),
-        seed=777,
+        seed=a.seed,
         start=start,
         steps=cfg.diffusion_steps,
         shape=list(d.position.shape),
@@ -101,6 +101,13 @@ def main(a):
     methods = ["full", "fixed", "budget", "approach"]
     if a.extended:
         methods += ["fixed4", "graph4", "graph24", "graph_budget", "heading_control"]
+    if a.confirm:
+        if not a.extended or a.weights != "multi300":
+            raise ValueError("confirmation requires extended multi300")
+        # Keep the full reference first and rotate the matched-budget comparisons.
+        controls = ["fixed", "graph24", "graph_budget"]
+        n = (a.seed - 777) % len(controls)
+        methods = ["full"] + controls[n:] + controls[:n]
     for method in methods:
         model.get_heading_direction = (
             heading if a.extended and method != "heading_control" else original_heading
@@ -115,7 +122,7 @@ def main(a):
         for warm in (True, False):
             stop = min(start + 6, d.num_frames) if warm else d.num_frames
             batch = snapshot(d, stop)
-            torch.manual_seed(777)
+            torch.manual_seed(a.seed)
             torch.cuda.synchronize()
             begin = time.perf_counter()
             gate = (
@@ -180,4 +187,6 @@ if __name__ == "__main__":
     p.add_argument("--out", required=True)
     p.add_argument("--weights", choices=["pilot150", "multi300"], default="pilot150")
     p.add_argument("--extended", action="store_true")
+    p.add_argument("--confirm", action="store_true")
+    p.add_argument("--seed", type=int, default=777)
     main(p.parse_args())
