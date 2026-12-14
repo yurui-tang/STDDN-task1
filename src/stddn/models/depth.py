@@ -94,7 +94,7 @@ class RefreshEncoder:
 
 def simulate_depth(model, data, start):
     from models.st_model import (_model_destination_acceleration as force,
-                                 _new_pedestrian_flags, _refresh_target_geometry)
+                                 _new_pedestrian_flags, _observation_flags, _refresh_target_geometry)
     cfg = model.config
     if (model.training or torch.is_grad_enabled() or cfg.esti_goal != 'acce' or
             cfg.refresh_policy != 'risk_budget_global_feature_sparse' or cfg.strict_coverage or
@@ -108,6 +108,12 @@ def simulate_depth(model, data, start):
     controller = TargetRefreshController.from_config(cfg, device=device)
     ped = SingleFramePedestrians()
     entry = _new_pedestrian_flags(data).bool()
+    observation = _observation_flags(data, cfg, entry).bool()
+    remember_goal = getattr(cfg, 'remember_goal', False)
+    clock = None
+    if getattr(cfg, 'clock_mode', None):
+        from refresh_clock import make_clock
+        clock = make_clock(cfg, entry, start, terminal)
     p, v, a, dst, did, sf = [x[:, start].clone() for x in
         (data.position, data.velocity, data.acceleration, data.destination, data.dest_idx, data.self_features)]
     desired = sf[..., -1:].clone()
@@ -131,11 +137,11 @@ def simulate_depth(model, data, start):
     last_dest = data.dest_num - 1
 
     def step():
-        # Inputs from a logged frame are admitted only on a rising entry mask.
+        # The observation mask is independent of the event trigger.
         read = cursor.clamp_max(terminal-1)
         def at(x):
             return x.index_select(1, read).squeeze(1)
-        entering = at(entry) & (cursor < terminal)
+        entering = at(observation) & (cursor < terminal)
         new = entering.unsqueeze(-1)
         goal = force(sf, model.tau)
         acc = decoder(a, goal)
@@ -168,12 +174,12 @@ def simulate_depth(model, data, start):
     encoded = None
     branch = getattr(cfg, 'branch_policy', 'joint')
     for t in range(start, terminal):
-        if t == start or t % controller.risk_check_interval == 0:
+        if (t in clock if clock is not None else t == start or t % controller.risk_check_interval == 0):
             check_frames.append(t)
             # The age test can prove the decision before computing any drift scores.
             # In an empty scene, no refresh is recorded and an open event queue is cleared.
             expired = cfg.expiry_shortcut and controller.global_expiry_due(t)
-            if expired or cfg.fixed_clock:
+            if clock is not None or expired or cfg.fixed_clock:
                 expired_checks += int(expired)
                 mask = torch.isfinite(p).all(-1)
                 refresh = bool(mask.any())
@@ -223,7 +229,8 @@ def simulate_depth(model, data, start):
                 count = int(mask.sum()) if full else 0
                 # This tracks outer opportunities only. Count actual branch calls below.
                 controller.record_refresh(t, p, v, a, mask, count, count*geom[3].size(-1),
-                                          neigh_index=geom[3], neigh_mask=geom[4])
+                                          neigh_index=geom[3], neigh_mask=geom[4],
+                                          goal_force=force(sf, model.tau) if remember_goal else None)
         if cfg.graph_rollout and t > start + 2:
             if graph is None:
                 graph = torch.cuda.CUDAGraph()
@@ -243,6 +250,8 @@ def simulate_depth(model, data, start):
     model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
                                     graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
     stats = model.last_refresh_stats
+    if clock is not None:
+        stats['scheduled_frames'] = sorted(clock)
     stats.update(expired_checks=expired_checks, fixed_clock=cfg.fixed_clock,
                  drift_statistics_scope='evaluated checks only', trim_terminal=cfg.trim_terminal, capture_encoder=cfg.capture_encoder,
                  branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,

@@ -58,6 +58,16 @@ def _new_pedestrian_flags(data):
 
 
 
+def _observation_flags(data, config, entry):
+    """Only state injection follows the observation window. Events stay edge-triggered."""
+    mode = getattr(config, 'observation_mode', 'entry')
+    if mode == 'entry':
+        return entry
+    if mode == 'window':
+        return (data.mask_p.bool() & ~data.mask_p_pred.bool()).long()
+    raise ValueError(f'Unknown observation mode: {mode}')
+
+
 def _merge_edge_cached_context(cached_context, refreshed_context, target_local, target_mask):
     """Merge locally re-encoded interaction context rows into the full cache."""
     if cached_context is None:
@@ -760,6 +770,7 @@ class CoupledModel(nn.Module):
         mask_p_new[..., :t_start + 1, :] = data.mask_p[..., :t_start + 1, :].long()
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
+        observation = _observation_flags(data, self.config, new_peds_flag)
         target_policy = _is_target_policy(self.config)
         learned_edge_policy = getattr(self.config, "refresh_policy", "") in {
             "learned_edge_interaction_state",
@@ -1248,7 +1259,10 @@ class CoupledModel(nn.Module):
                             t, p_cur, v_cur, a_cur, refresh_mask,
                             source_count, edge_count,
                             neigh_index=near_ped_idx, neigh_mask=neigh_ped_mask,
-                            goal_force=current_goal_force if getattr(self.config, "refresh_policy", "") == "error_budget_feature_sparse" else None,
+                            goal_force=current_goal_force if (
+                                getattr(self.config, 'refresh_policy', '') == 'error_budget_feature_sparse'
+                                or (risk_feature_policy and getattr(self.config, 'remember_goal', False))
+                            ) else None,
                         )
                     active_index = torch.nonzero(
                       active_mask[0] if feature_cache_policy
@@ -1480,7 +1494,7 @@ class CoupledModel(nn.Module):
 
             # add newly joined pedestrians
             if t < data.num_frames - 1:
-                new_idx = new_peds_flag[..., t + 1, :]  # c, n
+                new_idx = observation[..., t + 1, :]  # c, n
                 if torch.sum(new_idx) > 0:
                     p_cur[new_idx == 1] = data.position[..., t + 1, :, :][new_idx == 1, :]
                     v_cur[new_idx == 1] = data.velocity[..., t + 1, :, :][new_idx == 1, :]
@@ -2041,6 +2055,7 @@ class PreModel(nn.Module):
         mask_p_new[..., :t_start + 1, :] = data.mask_p[..., :t_start + 1, :].long()
 
         new_peds_flag = _new_pedestrian_flags(data)  # c, t, n
+        observation = _observation_flags(data, self.config, new_peds_flag)
         target_policy = _is_target_policy(self.config)
         risk_feature_policy = getattr(self.config, "refresh_policy", "") in {
             "risk_budget_feature_sparse", "risk_budget_global_feature_sparse"
@@ -2301,7 +2316,7 @@ class PreModel(nn.Module):
 
             # add newly joined pedestrians
             if t < data.num_frames - 1:
-                new_idx = new_peds_flag[..., t + 1, :]  # c, n
+                new_idx = observation[..., t + 1, :]  # c, n
                 if torch.sum(new_idx) > 0:
                     p_cur[new_idx == 1] = data.position[..., t + 1, :, :][new_idx == 1, :]
                     v_cur[new_idx == 1] = data.velocity[..., t + 1, :, :][new_idx == 1, :]
