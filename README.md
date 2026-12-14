@@ -2,7 +2,13 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
-## Current inference candidate
+## V6 training and cross-model experiments
+
+- [任务一实验报告与图表](docs/TASK1_V6.md) · [STDDN 计时和训练记录](docs/measured_results/v6/) · [SPDiff 跨模型对照](docs/measured_results/spdiff/)
+- Run `python scripts/verify_v6.py` for the offline audit. Training optimizations are opt-in via `training_reuse` (`original`, `direct`, `grid`).
+- [STDDN training reproduction](scripts/reproduce_training.sh) · [STDDN time budgets](scripts/check_tradeoff.sh) · [SPDiff reproduction](scripts/reproduce_spdiff.sh)
+
+## Previous inference candidate
 
 The `fast` variant retains the archived risk-budget schedule and trained weights. It replays the causal simulation step, reconstructs history at refresh time, skips unused terminal EGNN coordinate outputs and short-circuits decisions already determined by cache age. The original `risk` path remains available for paired verification.
 
