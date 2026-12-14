@@ -24,6 +24,7 @@ class Decoder:
     def __init__(self, net, time_emb, split):
         self.net, self.time, self.split = net, time_emb, split
         self.static = None
+        self.transport = None
         if split:
             linear = net.concat_ped1
             n = net.input_embedding_layer_spatial.out_features
@@ -46,7 +47,8 @@ class Decoder:
         if self.split:
             hidden = F.linear(emb, self.dynamic_weight) + self.static
         else:
-            hidden = net.concat_ped1(torch.cat((self.static, emb, self.time), -1))
+            context = self.static if self.transport is None else self.transport.apply(self.static)
+            hidden = net.concat_ped1(torch.cat((context, emb, self.time), -1))
         return net.decode_ped1(net.relu2(hidden)) + goal
 
 
@@ -131,6 +133,12 @@ def simulate_depth(model, data, start):
     time = p.new_zeros((*p.shape[:-1], 3))
     time[..., 2] = 1
     decoder = Decoder(model.pre_model, time, cfg.split_decoder)
+    correction = getattr(cfg, 'transport_mode', None)
+    if correction:
+        from transport_v8 import HistoryTransport
+        if cfg.split_decoder or cfg.history_stride or cfg.branch_policy != 'joint' or getattr(cfg,'cache_center','off') != 'off':
+            raise ValueError('Transport requires one unmodified joint cache')
+        decoder.transport = HistoryTransport(model.pre_model, hist0, cfg.proxy, correction)
     encoder = RefreshEncoder(model.pre_model, beta, time, cfg)
     # Columns: next position, velocity, acceleration, diagnostic goal and interaction forces.
     trace = p.new_zeros((1, terminal + 1, p.size(1), 10))
@@ -170,6 +178,8 @@ def simulate_depth(model, data, start):
         rel.masked_fill_(rel.isnan(), 0.)
         sf.copy_(torch.cat((rel, hist_v, a, desired), -1))
         trace.index_copy_(1, cursor, torch.cat((p, v, a, goal, acc-goal), -1).unsqueeze(1))
+        if correction:
+            decoder.transport.append(p, v, a)
         cursor.add_(1)
 
     graph = None
@@ -274,6 +284,8 @@ def simulate_depth(model, data, start):
                     encoded = encoder(context)
                     history_frames.append(t)
                     decoder.refresh(encoded[-1])
+                    if correction:
+                        decoder.transport.refresh(encoded, history)
                 count = int(mask.sum()) if full else 0
                 # This tracks outer opportunities only. Count actual branch calls below.
                 controller.record_refresh(t, p, v, a, mask, count, count*geom[3].size(-1),
