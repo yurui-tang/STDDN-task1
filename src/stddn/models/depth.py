@@ -187,8 +187,13 @@ def simulate_depth(model, data, start):
 
     center = getattr(cfg, 'cache_center', 'off')
     if center != 'off':
-        if cfg.clock_mode != 'fixed' or cfg.phase != 0 or branch != 'joint':
-            raise ValueError('Cache centering requires a phase-zero periodic schedule')
+        # The original fast path can skip a check. Use the next eligible check
+        # as a causal horizon, without forcing that check to refresh.
+        risk_horizon = (getattr(cfg, 'clock_mode', None) is None and cfg.expiry_shortcut
+                        and center == 'history' and not history_stride and branch == 'joint'
+                        and cfg.clock_period == controller.risk_check_interval)
+        if not risk_horizon and (cfg.clock_mode != 'fixed' or cfg.phase != 0 or branch != 'joint'):
+            raise ValueError('Centering needs a periodic schedule or a known risk-check horizon')
         from interval_v7 import graph_position, history_position
         if center not in ('graph', 'history', 'both'):
             raise ValueError(center)
