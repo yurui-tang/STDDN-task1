@@ -82,6 +82,27 @@ class ClockTest(unittest.TestCase):
             )
             self.assertEqual(refresh, not remember)
 
+    def test_approach_gate(self):
+        import torch
+        from refresh_clock import InteractionClock
+
+        cfg = SimpleNamespace(
+            clock_period=24,
+            skip_frames=25,
+            num_history_feature=8,
+            approach_distance=1.0,
+        )
+        for speed, expected in [(-1.0, [0, 24, 42, 72]), (1.0, [0, 24, 48, 72])]:
+            entry = torch.zeros(1, 80, 2, dtype=torch.bool)
+            entry[:, 19, 0] = True
+            gate = InteractionClock(cfg, entry, 0, 80)
+            p = torch.tensor([[[0.0, 0.0], [1.3, 0.0]]])
+            v = torch.tensor([[[0.0, 0.0], [speed, 0.0]]])
+            self.assertEqual(
+                [t for t in range(80) if gate.due(t, p, v, 0.08)], expected
+            )
+            self.assertEqual(len(gate.decisions), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,10 +4,14 @@ import torch
 
 class FactoredSampler:
     """Reuse history and compute conditional graph features for every beta in a batch.
-    The reverse chain and its random draws remain sequential. No cross-call state.
+    The reverse chain and its random draws remain sequential. Cross-frame reuse is opt-in.
     """
 
-    def __init__(self, diffusion, mode="batched"):
+    def __init__(self, diffusion, mode="batched", refresh=None):
+        if refresh is not None and mode != "batched":
+            raise ValueError("Temporal reuse requires the batched encoder")
+        self.refresh = refresh
+        self.cache = None
         self.diffusion = diffusion
         self.mode = mode
         assert mode in ("batched", "history", "serial")
@@ -45,9 +49,11 @@ class FactoredSampler:
         def tile(z):
             return z.expand(k, *z.shape[1:])
 
-        h = net.dropout1(net.relu1(net.history_encoder(context[4])))
-        _, (h, _) = net.history_LSTM(h.flatten(0, 1))
-        h = net.lstm_output(h.reshape(1, n, -1))
+        fresh = self.refresh is None or self.refresh(context[0])
+        if fresh:
+            h = net.dropout1(net.relu1(net.history_encoder(context[4])))
+            _, (h, _) = net.history_LSTM(h.flatten(0, 1))
+            h = net.lstm_output(h.reshape(1, n, -1))
         sf = context[2]
         mag = sf[..., :2].norm(dim=-1, keepdim=True)
         direction = sf[..., :2] / torch.where(mag == 0, 0.1, mag)
@@ -66,7 +72,16 @@ class FactoredSampler:
             return torch.cat(pieces, -1)
 
         if self.mode == "batched":
-            features = encode(time, True)
+            if fresh:
+                features = encode(time, True)
+                if self.refresh is not None:
+                    # No stale NaNs for an empty slot becoming a real pedestrian.
+                    active = torch.isfinite(context[0][..., :2]).all(-1, keepdim=True)
+                    self.cache = features.masked_fill(~active, 0.0)
+            else:
+                if self.cache is None:
+                    raise RuntimeError("First physical step must refresh")
+                features = self.cache
         for t in range(k, 0, -1):
             z = torch.randn_like(x) if t > 1 else torch.zeros_like(x)
             emb = time[t - 1 : t]
