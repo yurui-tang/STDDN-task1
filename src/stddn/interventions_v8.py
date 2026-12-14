@@ -12,7 +12,8 @@ from data.data import RawData, TimeIndexedPedData
 
 def load_clip(trainer, dataset, label):
     folder = {'gc':'GC_dataset','hotel':'hotel'}[dataset]
-    path, = Path('data_origin',folder).glob('*time'+str(label)+'-*.npy')
+    end = '6321' if dataset == 'hotel' and label == 5418 else '*'
+    path, = Path('data_origin',folder).glob('*time'+str(label)+'-'+end+'_*.npy')
     cfg=trainer.model.config
     raw=RawData()
     raw.load_trajectory_data(str(path),cfg.grid_size)

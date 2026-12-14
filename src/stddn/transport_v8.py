@@ -42,7 +42,10 @@ def train_from_raw(net, cfg, dataset, seed, output, steps=2400):
     lag = 24
     for name in paths:
         d = RawData()
-        d.load_trajectory_data(name, getattr(cfg, "grid_size", 0.2))
+        if hasattr(cfg, "grid_size"):
+            d.load_trajectory_data(name, cfg.grid_size)
+        else:
+            d.load_trajectory_data(name)
         x = torch.cat((d.position, d.velocity, d.acceleration), -1).transpose(0, 1)
         z = nn.functional.pad(x, (0, 0, 7, 0)).unfold(1, 8, 1).transpose(-1, -2)
         good = torch.isfinite(x[..., 0])
