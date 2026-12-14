@@ -2,6 +2,12 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
+## V10–V11 | 跨帧图消息复用与个体运动响应
+
+[论文准备报告](docs/TASK1_V10.md) · [方法与伪代码](docs/METHOD_V10.md) · [实验附表](docs/TABLES_V10.md) · [相关工作](docs/RELATED_WORK.md) · [复现与审计](docs/REPRODUCE_V10.md)
+
+Run `python scripts/verify_v10.py` in a clone with Git history. Use `python scripts/tables_v10.py` and `python scripts/plot_v10.py` to rebuild tables and figures. The study measures closed-loop inference fidelity and time, with true trajectory errors reported separately.
+
 ## V7 inference experiments
 
 - [任务一实验报告与图表](docs/TASK1_V7.md) · [原始配对结果](docs/measured_results/v7/) · [离线核验](scripts/verify_v7.py)

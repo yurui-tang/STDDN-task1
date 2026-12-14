@@ -45,6 +45,8 @@ DIR.mkdir(exist_ok=True)
 def save(f, name):
     f.savefig(DIR / (name + ".png"), dpi=180, facecolor="white")
     f.savefig(DIR / (name + ".svg"), metadata={"Date": None})
+    svg = DIR / (name + ".svg")
+    svg.write_bytes(b"\n".join(z.rstrip() for z in svg.read_bytes().splitlines()) + b"\n")
     plt.close(f)
 
 
@@ -179,13 +181,25 @@ def curve(res):
     save(f, "v10_tradeoff")
 
 
-def perclip(r):
-    a = {**r["confirm"], **r["extra"]}
+def perclip(r, uniform=False):
+    if not uniform:
+        a = {**r["confirm"], **r["extra"]}
+    else:
+        a = {
+            k: {**v, "joint": v["response_12"]}
+            for k, v in {**r["tangent"], **r["fixed12"]}.items()
+        }
     labels = [k.replace("_", " ").upper() for k in a]
     y = np.arange(len(a))
     f, axs = plt.subplots(1, 2, figsize=(11, 6.5), sharey=True)
     f.subplots_adjust(0.145, 0.113, 0.968, 0.814, wspace=0.105)
-    f.text(0.055, 0.937, "14 段录像的配对比较", fontsize=16, weight="bold")
+    f.text(
+        0.055,
+        0.937,
+        "统一每 12 帧刷新时的配对比较" if uniform else "14 段录像的配对比较",
+        fontsize=16,
+        weight="bold",
+    )
     f.text(
         0.055, 0.886, "对照均为每四帧整块重算。右图大于 1 表示新方法更快。", color=gray
     )
@@ -202,7 +216,12 @@ def perclip(r):
         )
     for k, l, m, c in [
         ("features_4", "每四帧整块重算", "s", orange),
-        ("joint", "原周期消息缓存与历史补偿", "o", teal),
+        (
+            "joint",
+            "每 12 帧刷新节点响应" if uniform else "原周期消息缓存与历史补偿",
+            "o",
+            teal,
+        ),
     ]:
         ax.scatter(
             [v[k]["drift"] * 100 for v in a.values()],
@@ -243,7 +262,7 @@ def perclip(r):
         fontsize=9,
         color=gray,
     )
-    save(f, "v10_clips")
+    save(f, "v11_clips" if uniform else "v10_clips")
 
 
 if __name__ == "__main__":
@@ -251,3 +270,4 @@ if __name__ == "__main__":
     method()
     curve(result["confirm"])
     perclip(result)
+    perclip(audit(["tangent", "fixed12"]), True)

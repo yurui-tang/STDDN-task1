@@ -61,7 +61,7 @@ def check(path):
     s = cfg.get("student", 830)
     assert path.name == f"{d}_{m['clip']}_{cfg['rep']}.json"
     assert (
-        m["protocol"] == ("entry" if tag == "entry" else "window")
+        m["protocol"] == ("entry" if tag in ("entry", "cold") else "window")
         and m["dtype"] == "torch.float32"
     )
     fit = read(
@@ -75,7 +75,14 @@ def check(path):
     )
     for name, h in m["source"].items():
         verify_source(
-            {"pilot": "fba6a6f", "tangent": "2920d72"}.get(tag, "d899aa9"), name, h
+            {
+                "pilot": "fba6a6f",
+                "tangent": "2920d72",
+                "fixed12": "2920d72",
+                "cold": "4707dbc",
+            }.get(tag, "d899aa9"),
+            name,
+            h,
         )
     names = set(cfg["methods"])
     rows = x["samples"]
@@ -128,12 +135,12 @@ def check(path):
         )
         assert w["receiver_calls"] == (
             steps
-            if base in ("messages", "joint", "direct", "oracleh", "zero")
+            if base in ("messages", "joint", "direct", "oracleh", "zero", "cold")
             else calls
         )
         assert w["proxy_calls"] == (
             steps
-            if base in ("joint", "temporal", "zero", "response")
+            if base in ("joint", "temporal", "zero", "response", "cold")
             else steps - calls
             if base == "direct"
             else 0
@@ -274,9 +281,13 @@ def audit(groups):
             print("diagnosis 4")
             continue
         where = STORE / folder
-        items = EXTRA if folder == "extra" else [(d, 0) for d in DATA]
+        items = EXTRA if folder in ("extra", "fixed12") else [(d, 0) for d in DATA]
         reps = (
-            [0] if folder == "pilot" else [831, 832] if folder == "seeds" else [0, 1, 2]
+            [0]
+            if folder in ("pilot", "cold")
+            else [831, 832]
+            if folder == "seeds"
+            else [0, 1, 2]
         )
         assert len(list(where.glob("*.json"))) == len(items) * len(reps), folder
         result[folder] = {}
@@ -302,7 +313,7 @@ if __name__ == "__main__":
         raise ValueError("Run Python without -O")
     out = audit(
         sys.argv[1:]
-        or "pilot confirm extra entry seeds tangent spdiff spdiff11 diagnosis".split()
+        or "pilot confirm extra entry seeds tangent fixed12 cold spdiff spdiff11 diagnosis".split()
     )
     if not sys.argv[1:]:
         s = json.dumps(out, sort_keys=True, indent=1, allow_nan=False) + "\n"
