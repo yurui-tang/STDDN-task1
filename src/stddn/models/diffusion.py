@@ -197,6 +197,44 @@ class ped_inter_geometric_cond_w_history(Module):
         return output_ped + pred_acc_dest, None
 
 
+    def encode_cached_context(self, x, beta, context: tuple, time_emb=None):
+        hist_feature = context[4]
+        hist_embedded = self.dropout1(self.relu1(self.history_encoder(hist_feature)))
+        origin_shape = hist_embedded.shape
+        hist_embedded = hist_embedded.flatten(start_dim=0, end_dim=1)
+        _, (hist_embedded, _) = self.history_LSTM(hist_embedded)
+        hist_embedded = hist_embedded.squeeze().view(*origin_shape[:2], -1)
+        hist_embedded = self.lstm_output(hist_embedded)
+        ped_features = context[0]
+        neigh_ped_mask = context[1]
+        near_ped_idx = context[3]
+        if time_emb is None:
+            beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
+            time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
+        acce_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb)
+        cached_ctx_emb = torch.cat((acce_emb, hist_embedded), dim=-1)
+        return acce_emb, hist_embedded, cached_ctx_emb
+
+    def decode_cached_context(self, x, beta, context: tuple, cached_context, time_emb=None, pred_acc_dest=None):
+        if len(cached_context) == 3:
+            acce_emb, hist_embedded, context_emb = cached_context
+        else:
+            acce_emb, hist_embedded = cached_context
+            context_emb = torch.cat((acce_emb, hist_embedded), dim=-1)
+        self_features = context[2]
+        if pred_acc_dest is None:
+            desired_speed = self_features[..., -1].unsqueeze(-1)
+            temp = torch.norm(self_features[..., :2], p=2, dim=-1, keepdim=True)
+            temp = torch.where(temp == 0, torch.full_like(temp, 0.1), temp)
+            dest_direction = self_features[..., :2] / temp
+            pred_acc_dest = (desired_speed * dest_direction - self_features[..., 2:4]) / self.tau
+        if time_emb is None:
+            beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
+            time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
+        spatial_input_embedded = self.dropout_in(self.relu(self.input_embedding_layer_spatial(x)))
+        spatial_input_embedded = self.concat_ped1(torch.cat((context_emb, spatial_input_embedded, time_emb), dim=-1))
+        output_ped = self.decode_ped1(self.relu2(spatial_input_embedded))
+        return output_ped + pred_acc_dest, None
 class ped_inter_geometric_cond_w_obs_w_history(Module):
     def __init__(self, config):
         super().__init__()
@@ -268,4 +306,58 @@ class ped_inter_geometric_cond_w_obs_w_history(Module):
         spatial_input_embedded = self.concat_ped1(torch.cat((ctx_emb, spatial_input_embedded, time_emb), dim=-1))
         output_ped = self.decode_ped1(self.relu2(spatial_input_embedded))
 
+        return output_ped + pred_acc_dest, None
+
+
+    def encode_cached_context(self, x, beta, context: tuple, time_emb=None):
+        hist_feature = context[4]
+        hist_embedded = self.dropout1(self.relu1(self.history_encoder(hist_feature)))
+        origin_shape = hist_embedded.shape
+        hist_embedded = hist_embedded.flatten(start_dim=0, end_dim=1)
+        _, (hist_embedded, _) = self.history_LSTM(hist_embedded)
+        hist_embedded = hist_embedded.squeeze().view(*origin_shape[:2], -1)
+        hist_embedded = self.lstm_output(hist_embedded)
+        ped_features = context[0]
+        neigh_ped_mask = context[1]
+        near_ped_idx = context[3]
+        if time_emb is None:
+            beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
+            time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
+        ped_emb = self.egnn([ped_features, neigh_ped_mask, near_ped_idx], time_emb)
+        obs_emb = None
+        if self.has_obstacles:
+            obs_features = context[5]
+            near_obstacle_idx = context[6]
+            neigh_obs_mask = context[7]
+            obs_emb = self.egnn_obs([ped_features, obs_features, neigh_obs_mask, near_obstacle_idx], time_emb)
+        cached_ctx_emb = (
+            torch.cat((hist_embedded, ped_emb, obs_emb), dim=-1)
+            if self.has_obstacles
+            else torch.cat((hist_embedded, ped_emb), dim=-1)
+        )
+        return hist_embedded, ped_emb, obs_emb, cached_ctx_emb
+
+    def decode_cached_context(self, x, beta, context: tuple, cached_context, time_emb=None, pred_acc_dest=None):
+        if len(cached_context) == 4:
+            hist_embedded, ped_emb, obs_emb, ctx_emb = cached_context
+        else:
+            hist_embedded, ped_emb, obs_emb = cached_context
+            ctx_emb = (
+                torch.cat((hist_embedded, ped_emb, obs_emb), dim=-1)
+                if self.has_obstacles
+                else torch.cat((hist_embedded, ped_emb), dim=-1)
+            )
+        self_features = context[2]
+        if pred_acc_dest is None:
+            desired_speed = self_features[..., -1].unsqueeze(-1)
+            temp = torch.norm(self_features[..., :2], p=2, dim=-1, keepdim=True)
+            temp = torch.where(temp == 0, torch.full_like(temp, 0.1), temp)
+            dest_direction = self_features[..., :2] / temp
+            pred_acc_dest = (desired_speed * dest_direction - self_features[..., 2:4]) / self.tau
+        if time_emb is None:
+            beta_nodes = beta.view(x.shape[0], 1, 1).repeat([1, x.shape[-2], 1])
+            time_emb = torch.cat([beta_nodes, torch.sin(beta_nodes), torch.cos(beta_nodes)], dim=-1)
+        spatial_input_embedded = self.dropout_in(self.relu(self.input_embedding_layer_spatial(x)))
+        spatial_input_embedded = self.concat_ped1(torch.cat((ctx_emb, spatial_input_embedded, time_emb), dim=-1))
+        output_ped = self.decode_ped1(self.relu2(spatial_input_embedded))
         return output_ped + pred_acc_dest, None
