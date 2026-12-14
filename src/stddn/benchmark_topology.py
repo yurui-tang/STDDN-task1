@@ -13,9 +13,9 @@ from models.st_model import _observation_flags, _new_pedestrian_flags
 
 
 def execute(trainer, scene, start, m, p):
-    setup(trainer, trainer.model.config.dataset, "fixed", "window", p)
-    if m == "full":
-        trainer.model.config.clock_period = 1
+    setup(trainer, trainer.model.config.dataset, "fixed", trainer.injection, p)
+    if m in ("full", "old", "paper", "baseline"):
+        setup(trainer, trainer.model.config.dataset, m, trainer.injection, p)
         traj, st, elapsed, arrays = run(trainer, scene, start)
         return traj, st, elapsed, arrays
     data = fresh_batch(trainer, scene)
@@ -23,7 +23,10 @@ def execute(trainer, scene, start, m, p):
     torch.cuda.synchronize()
     begin = time.perf_counter()
     method = m.split("_")[0]
-    if method in ("joint", "messages", "temporal", "features", "oracleh") and "_" in m:
+    if (
+        method in ("joint", "messages", "temporal", "features", "oracleh", "direct")
+        and "_" in m
+    ):
         p = int(m.split("_")[1])
     k = int(m.split("_")[1]) if m.startswith("candidates_") else 16
     with torch.cuda.stream(stream):
@@ -49,7 +52,9 @@ def bench(args, trainer, scene, start, clip):
     if out.exists():
         raise FileExistsError(out)
     meta = metadata(trainer, scene, start, args)
-    meta.update(clip=clip, digest=digest(scene), protocol="window", dt=scene.time_unit)
+    meta.update(
+        clip=clip, digest=digest(scene), protocol=args.injection, dt=scene.time_unit
+    )
     for f in (
         "benchmark_topology.py",
         "topology_v9.py",
@@ -59,13 +64,13 @@ def bench(args, trainer, scene, start, clip):
     ):
         meta["source"][f] = sha(f)
     period = RISK["datasets"][args.dataset]["max_cache_age"]
-    cfg = setup(trainer, args.dataset, "fixed", "window", period)
+    cfg = setup(trainer, args.dataset, "fixed", args.injection, period)
     data = fresh_batch(trainer, scene)
     inj = _observation_flags(data, cfg, _new_pedestrian_flags(data))[0].bool()
     inj[: start + 1] = False
     from transport_v8 import restore
 
-    weights = f"records/{args.dataset}_830.pt"
+    weights = f"records/{args.dataset}_{args.student}.pt"
     trainer.model.config.proxy = restore(weights)
     meta["weights"] = sha(weights)
     for name in ["message_v10.py", "transport_v8.py"]:
@@ -75,13 +80,24 @@ def bench(args, trainer, scene, start, clip):
     paths = {}
     first = {}
     names = args.methods
+    trainer.injection = args.injection
+    assert "live" in names and len(set(names)) == len(names)
+
+    def hooks():
+        return sum(len(m._forward_pre_hooks) for m in trainer.model.modules())
+
+    baseline_hooks = hooks()
     for r in range(-1, args.rounds):
         shift = (r + args.rep * 2) % len(names)
         order = names[shift:] + names[:shift]
         for m in order:
             traj, stats, secs, arrays = execute(trainer, scene, start, m, period)
+            assert hooks() == baseline_hooks
             verify_injected(scene, arrays, inj)
-            path = stats.get("neighbor_updates", stats.get("spatial_frames"))
+            path = stats.get(
+                "neighbor_updates",
+                stats.get("spatial_frames", stats.get("refresh_frames", [])),
+            )
             print(
                 "RUN",
                 clip,
@@ -99,6 +115,16 @@ def bench(args, trainer, scene, start, clip):
                     seconds=secs,
                     calls=stats["model_calls"],
                     neighbors=len(path),
+                    work={
+                        k: stats[k]
+                        for k in (
+                            "history_calls",
+                            "edge_calls",
+                            "receiver_calls",
+                            "proxy_calls",
+                        )
+                        if k in stats
+                    },
                 )
             )
             if m not in refs:
@@ -117,6 +143,10 @@ def bench(args, trainer, scene, start, clip):
             checks[k] = dict(
                 mismatch=int((x.isfinite() != y.isfinite()).sum()),
                 max_abs=float((x - y).abs().nan_to_num().max()),
+            )
+        for k in ("pos", "mask"):
+            torch.testing.assert_close(
+                first["full"][k], first["live"][k], rtol=0, atol=0, equal_nan=True
             )
         for k in ("vel", "acc"):
             a, b = [first[z][k] for z in ("full", "live")]
@@ -152,6 +182,8 @@ if __name__ == "__main__":
     parser.add_argument("dataset")
     parser.add_argument("output")
     parser.add_argument("--rep", type=int, default=0)
+    parser.add_argument("--student", type=int, default=830)
+    parser.add_argument("--injection", default="window", choices=["window", "entry"])
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--clips", type=int, nargs="+", default=[0])
     parser.add_argument(

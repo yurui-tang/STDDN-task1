@@ -142,11 +142,26 @@ def main(a):
         paired = {}
     if a.transport:
         from transport_v8 import restore
+
         assert a.centered
         proxy = restore(a.transport)
         report["files"]["transport_v8.py"] = sha("transport_v8.py")
         report["proxy"] = sha(a.transport)
         variants = ["fixed", "graph24", "delta", "plain"]
+        methods = ["full"] + variants[n:] + variants[:n]
+    if a.messages:
+        assert a.transport
+        report["files"]["message_v10.py"] = sha("message_v10.py")
+        variants = [
+            "fixed",
+            "delta",
+            "messages",
+            "joint",
+            "oracleh",
+            "direct",
+            "fixed4",
+        ]
+        n = ((a.seed - 777) * 3) % len(variants)
         methods = ["full"] + variants[n:] + variants[:n]
     for method in methods:
         model.get_heading_direction = (
@@ -155,6 +170,10 @@ def main(a):
         period = 4 if method in ("fixed4", "graph4") else 24
         clock = {
             "center": "fixed",
+            "messages": "fixed",
+            "joint": "fixed",
+            "oracleh": "fixed",
+            "direct": "fixed",
             "delta": "fixed",
             "plain": "fixed",
             "fixed4": "fixed",
@@ -181,11 +200,13 @@ def main(a):
                 model.diffusion.sample = FactoredSampler(
                     model.diffusion,
                     refresh=gate,
-                    fresh_history=method.startswith("graph"),
+                    fresh_history=method.startswith("graph") or method == "oracleh",
                 )
-            if method in ("delta", "plain"):
+            if method in ("messages", "joint", "oracleh", "direct"):
+                model.diffusion.sample.receivers = True
+            if method in ("delta", "plain", "joint", "direct"):
                 model.diffusion.sample.proxy = proxy
-                model.diffusion.sample.plain = method == "plain"
+                model.diffusion.sample.plain = method in ("plain", "direct")
             pred, _, _ = model.generate_multistep_geo(
                 batch, t_start=start, load_model=False
             )
@@ -262,5 +283,6 @@ if __name__ == "__main__":
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--seed", type=int, default=777)
     p.add_argument("--centered", action="store_true")
+    p.add_argument("--messages", action="store_true")
     p.add_argument("--transport")
     main(p.parse_args())

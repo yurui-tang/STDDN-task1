@@ -12,6 +12,7 @@ class FactoredSampler:
         self.fresh_history = fresh_history
         self.proxy = None
         self.plain = False
+        self.receivers = False
         if refresh is not None and mode != "batched":
             raise ValueError("Temporal reuse requires the batched encoder")
         self.refresh = refresh
@@ -83,7 +84,24 @@ class FactoredSampler:
 
         if self.mode == "batched":
             if fresh:
-                features = encode(time, True)
+                if self.receivers:
+                    from message_v10 import Receiver
+
+                    self.nodes = [Receiver(net.egnn, n, time, batch=k)]
+                    if gc and net.has_obstacles:
+                        self.nodes.append(Receiver(net.egnn_obs, n, time, batch=k))
+                    try:
+                        features = encode(time, True)
+                    finally:
+                        for b in self.nodes:
+                            b.close()
+                    live = torch.isfinite(context[0][..., :2]).all(-1, keepdim=True)
+                    for b in self.nodes:
+                        for buf in b.buffers:
+                            buf.masked_fill_(~live, 0.0)
+                    self.cached_h = h.masked_fill(~live, 0.0)
+                else:
+                    features = encode(time, True)
                 if self.refresh is not None:
                     # No stale NaNs for an empty slot becoming a real pedestrian.
                     active = torch.isfinite(context[0][..., :2]).all(-1, keepdim=True)
@@ -93,7 +111,19 @@ class FactoredSampler:
                     raise RuntimeError("First physical step must refresh")
                 features = self.cache
                 # Keep the personal dynamics current and reuse only social/obstacle context.
-                if self.fresh_history or self.proxy is not None:
+                if self.receivers:
+                    state = tile(context[0])
+                    node = [
+                        b.current(state[..., 2:4], state[..., 4:6], time)
+                        for b in self.nodes
+                    ]
+                    hist = tile(
+                        h
+                        if self.fresh_history or self.proxy is not None
+                        else self.cached_h
+                    )
+                    features = torch.cat([hist] + node if gc else node + [hist], -1)
+                elif self.fresh_history or self.proxy is not None:
                     width = h.size(-1)
                     parts = (
                         (tile(h), features[..., width:])

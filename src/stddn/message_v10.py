@@ -4,15 +4,17 @@ import torch
 
 
 class Receiver:
-    def __init__(self, net, n, like):
+    def __init__(self, net, n, like, batch=1):
         self.net = net
-        self.buffers = [like.new_zeros((1, n, net.hid_dim)) for _ in net.gnn]
+        self.buffers = [like.new_zeros((batch, n, net.hid_dim)) for _ in net.gnn]
         self.hooks = []
+        self.recording = True
         # Read the summed messages directly at the input to the unchanged node MLP.
         for layer, buf in zip(net.gnn, self.buffers):
 
             def store(module, args, buf=buf):
-                buf.copy_(args[0][..., self.net.hid_dim :])
+                if self.recording:
+                    buf.copy_(args[0][..., self.net.hid_dim :])
 
             self.hooks.append(layer.f_h.register_forward_pre_hook(store))
 
@@ -31,8 +33,12 @@ class Receiver:
             -1,
         )
         h = g.emb(vec)
-        for layer, m in zip(g.gnn, self.buffers):
-            h = h + layer.f_h(torch.cat((h, m), -1))
+        self.recording = False
+        try:
+            for layer, m in zip(g.gnn, self.buffers):
+                h = h + layer.f_h(torch.cat((h, m), -1))
+        finally:
+            self.recording = True
         return h
 
 
@@ -66,6 +72,8 @@ class Messages:
         h = self.h
         if self.mode in ("joint", "temporal"):
             h = h + (self.proxy(history.flatten(-2)) - self.base)
+        elif self.mode == "direct":
+            h = self.proxy(history.flatten(-2))
         elif self.mode == "oracleh":
             from transport_v8 import codes
 

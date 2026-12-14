@@ -1,4 +1,4 @@
-"""Closed-loop, batch-one topology cache. All graph messages use current states.
+"""Closed-loop, batch-one topology cache. V10 reuses layer-wise message sums.
 No changes to the backbone or the observation stream. CUDA capture is local to a call.
 """
 
@@ -58,6 +58,7 @@ def rollout(model, data, start, mode, period, width=16):
         "temporal",
         "messages",
         "oracleh",
+        "direct",
     ):
         raise ValueError(mode)
     cfg = model.config
@@ -104,7 +105,7 @@ def rollout(model, data, start, mode, period, width=16):
     obs_mask = torch.empty_like(obs_idx, dtype=p.dtype)
 
     transport = None
-    if mode in ("joint", "temporal", "messages", "oracleh"):
+    if mode in ("joint", "temporal", "messages", "oracleh", "direct"):
         from message_v10 import Messages
 
         transport = Messages(net, n, p, mode, getattr(cfg, "proxy", None))
@@ -215,7 +216,20 @@ def rollout(model, data, start, mode, period, width=16):
     dst0 = data.destination.squeeze(0)
     calls = len(age) if mode == "features" or transport else end - start
     model.last_refresh_stats = dict(
-        model_calls=calls, history_calls=calls, neighbor_updates=age
+        model_calls=calls,
+        history_calls=end - start if mode == "oracleh" else calls,
+        proxy_calls=(
+            end - start
+            if mode in ("joint", "temporal")
+            else end - start - calls
+            if mode == "direct"
+            else 0
+        ),
+        receiver_calls=end - start
+        if mode in ("joint", "messages", "oracleh", "direct")
+        else calls,
+        edge_calls=calls,
+        neighbor_updates=age,
     )
     return (
         RawData(
