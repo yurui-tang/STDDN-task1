@@ -24,7 +24,17 @@ def execute(trainer, scene, start, m, p):
     begin = time.perf_counter()
     method = m.split("_")[0]
     if (
-        method in ("joint", "messages", "temporal", "features", "oracleh", "direct")
+        method
+        in (
+            "joint",
+            "messages",
+            "temporal",
+            "features",
+            "oracleh",
+            "direct",
+            "response",
+            "zero",
+        )
         and "_" in m
     ):
         p = int(m.split("_")[1])
@@ -73,7 +83,7 @@ def bench(args, trainer, scene, start, clip):
     weights = f"records/{args.dataset}_{args.student}.pt"
     trainer.model.config.proxy = restore(weights)
     meta["weights"] = sha(weights)
-    for name in ["message_v10.py", "transport_v8.py"]:
+    for name in ["message_v10.py", "transport_v8.py", "response_v11.py"]:
         meta["source"][name] = sha(name)
     refs = {}
     samples = []

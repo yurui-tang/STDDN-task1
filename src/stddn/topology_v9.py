@@ -59,6 +59,8 @@ def rollout(model, data, start, mode, period, width=16):
         "messages",
         "oracleh",
         "direct",
+        "response",
+        "zero",
     ):
         raise ValueError(mode)
     cfg = model.config
@@ -110,6 +112,13 @@ def rollout(model, data, start, mode, period, width=16):
 
         transport = Messages(net, n, p, mode, getattr(cfg, "proxy", None))
 
+    if mode in ("response", "zero"):
+        from response_v11 import Response, Zero
+
+        transport = (Response if mode == "response" else Zero)(
+            net, n, p, mode, cfg.proxy
+        )
+
     def encode(rebuild):
         if mode == "candidates":
             if rebuild:
@@ -142,7 +151,9 @@ def rollout(model, data, start, mode, period, width=16):
         ctx = (state, mask, sf, ix, history, obs, obs_idx, obs_mask)
         rep = net.encode_cached_context(a, beta, ctx, time_emb=time, trim_terminal=True)
         decoder.refresh(rep[-1])
-        if transport:
+        if mode == "response":
+            transport.anchor(rep, history, v, a)
+        elif transport:
             transport.anchor(rep, history)
 
     def step(rebuild):
@@ -220,13 +231,13 @@ def rollout(model, data, start, mode, period, width=16):
         history_calls=end - start if mode == "oracleh" else calls,
         proxy_calls=(
             end - start
-            if mode in ("joint", "temporal")
+            if mode in ("joint", "temporal", "response", "zero")
             else end - start - calls
             if mode == "direct"
             else 0
         ),
         receiver_calls=end - start
-        if mode in ("joint", "messages", "oracleh", "direct")
+        if mode in ("joint", "messages", "oracleh", "direct", "zero")
         else calls,
         edge_calls=calls,
         neighbor_updates=age,
