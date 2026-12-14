@@ -103,6 +103,7 @@ def score(scene, start, outputs):
 
 def configure(trainer, dataset, rule):
     cfg = setup(trainer, dataset, "fixed", "window", rule["g"])
+    cfg.cache_center = rule.get("center", "off")
     if rule["family"] in ("state", "ablation"):
         cfg.clock_mode = "state"
         cfg.state_rule = {k: v for k, v in rule.items() if k != "family"}
@@ -150,13 +151,23 @@ def experiment(args):
             rec["meta"]["settings"]["dataset"] == args.dataset
             and rec["meta"]["settings"]["phase"] == "cal"
         )
-        assert (
-            rec["meta"]["checkpoint"] == meta["checkpoint"]
-            and rec["meta"]["source"] == meta["source"]
-        )
+        assert rec["meta"]["checkpoint"] == meta["checkpoint"]
+        if args.interval:
+            from interval_v7 import arms
+
+            # Allow the archived calibration only with the exact V7 pre-extension pair.
+            original = {
+                **meta["source"],
+                "models/depth.py": "fd714de5bed16309c21ea7b29c92cb3f7ecf7a5287d6607a6120be1f7334fbbc",
+                "benchmark_state_v7.py": "ea431fd22754ccb6cb725faf8be08f26746e2ad6fb9616b198ff814ddb6175ab",
+            }
+            assert rec["meta"]["source"] in (original, meta["source"])
+            meta["source"]["interval_v7.py"] = sha("interval_v7.py")
+        else:
+            assert rec["meta"]["source"] == meta["source"]
         assert rec["meta"]["split"] == split and rec["selection"] == select(rec)
         meta["calibration_sha"] = sha(args.calibration)
-        methods = frozen(rec)
+        methods = arms(rec) if args.interval else frozen(rec)
     if args.probe:
         assert args.phase == "cal"
         methods = {k: methods[k] for k in ["full", f"dual{p}_4", "state12_1.45"]}
@@ -224,8 +235,14 @@ if __name__ == "__main__":
     parser.add_argument("--phase", choices=("cal", "eval", "whole"), required=True)
     parser.add_argument("--calibration")
     parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--interval", action="store_true")
     parser.add_argument("--output", required=True)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--offset", type=int, default=0)
-    experiment(parser.parse_args())
+    args = parser.parse_args()
+    if args.interval and args.phase == "cal":
+        parser.error("intervals reuse the fixed and dual calibration")
+    if args.rounds < 1 or args.warmup < 0:
+        parser.error("invalid rounds")
+    experiment(args)

@@ -185,11 +185,21 @@ def simulate_depth(model, data, start):
     if history_stride and (branch != 'joint' or clock is None):
         raise ValueError('Independent history updates require an explicit fixed or budget clock')
 
+    center = getattr(cfg, 'cache_center', 'off')
+    if center != 'off':
+        if cfg.clock_mode != 'fixed' or cfg.phase != 0 or branch != 'joint':
+            raise ValueError('Cache centering requires a phase-zero periodic schedule')
+        from interval_v7 import graph_position, history_position
+        if center not in ('graph', 'history', 'both'):
+            raise ValueError(center)
+
     def history_at(t):
         k = min(t-start, length)
         history = trace[:, t-k+1:t+1, :, :6].transpose(1, 2)
         if k < length:
             history = torch.cat((hist0[..., k:, :], history), dim=-2)
+        if center in ('history', 'both'):
+            history = history_position(history, v, t, terminal, cfg.clock_period, history_stride, data.time_unit)
         return history.masked_fill(history.isnan(), 0.)
 
     for t in range(start, terminal):
@@ -247,9 +257,14 @@ def simulate_depth(model, data, start):
                         full = not drift_scores[-1] <= cfg.branch_budget
                 if full:
                     spatial_frames.append(t)
-                    curr = torch.cat((p, v, a), -1)
+                    # Only the representation inserted into the cache is projected.
+                    # Dynamics, goals, injections, event times and recorded positions stay live.
+                    graph_p = p
+                    if center in ('graph', 'both'):
+                        graph_p = graph_position(p, v, t, terminal, cfg.clock_period, data.time_unit)
+                    curr = torch.cat((graph_p, v, a), -1)
                     sources = controller.source_closure(mask, geom[3], geom[4], controller.dependency_layers)
-                    *geom, _ = _refresh_target_geometry(ped, p, v, a, dst, data.obstacles, sources, *geom, cfg)
+                    *geom, _ = _refresh_target_geometry(ped, graph_p, v, a, dst, data.obstacles, sources, *geom, cfg)
                     context = (curr, geom[4], sf, geom[3], history, data.obstacles, geom[5], geom[6])
                     encoded = encoder(context)
                     history_frames.append(t)
