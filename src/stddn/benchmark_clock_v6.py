@@ -45,7 +45,14 @@ def setup(trainer, dataset, method, mode, period=None):
     if "dense" in method:
         cfg.risk_check_interval = max(1, cfg.clock_period // 4)
     if base == "fixed":
-        if method.startswith("phase"):
+        if method in ("approach", "approach_half", "approach_double"):
+            cfg.clock_mode = "approach"
+            cfg.approach_distance = {
+                "approach": 1.0,
+                "approach_half": 0.5,
+                "approach_double": 2.0,
+            }[method]
+        elif method.startswith("phase"):
             cfg.clock_mode = "fixed"
             cfg.phase = int(method[5:])
         else:
@@ -190,6 +197,7 @@ def main(args):
             for field in (
                 "refresh_frames",
                 "scheduled_frames",
+                "approach_decisions",
                 "expired_checks",
                 "risk_checks",
             ):
@@ -231,6 +239,21 @@ def main(args):
                 key: delta(val, refs[b][key]) for key, val in refs[a].items()
             }
             print("CHECK", a, b, comparisons[a + "__" + b]["pos"], flush=True)
+    if "full" in refs:
+        valid = scene.mask_p_pred.bool()
+
+        def complete(a):
+            return post_process(scene, a["pos"].clone(), a["mask"], valid.long())
+
+        teacher = complete(refs["full"])
+        for m, ref in refs.items():
+            diff = (complete(ref) - teacher).norm(dim=-1)
+            common = valid & ref["mask"].bool() & refs["full"]["mask"].bool()
+            comparisons[m + "__teacher_distance"] = dict(
+                mean=float(diff[valid].mean()),
+                common_mean=float(diff[common].mean()),
+                common_labels=int(common.sum()),
+            )
     out.write_text(
         json.dumps(
             dict(meta=meta, samples=samples, comparisons=comparisons), allow_nan=False

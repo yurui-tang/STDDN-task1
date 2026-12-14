@@ -54,3 +54,55 @@ def make_clock(cfg, entry, start, end):
         cfg.skip_frames - 1,
         getattr(cfg, "phase", 0),
     )
+
+
+class InteractionClock:
+    """At an uncovered observation deadline, spend the next scheduled query only
+    if an entrant may approach another active walker before the next query.
+    Time unit is seconds. The distance threshold is diagnostic, not a guarantee.
+    """
+
+    def __init__(self, cfg, entry, start, end):
+        self.period = cfg.clock_period
+        self.next = start + self.period - start % self.period
+        self.start = start
+        self.last = start
+        self.end = end
+        self.window = cfg.skip_frames - 1 - cfg.num_history_feature
+        self.distance = cfg.approach_distance
+        self.decisions = []
+        self.slots = []
+        self.deadlines = {}
+        rows = entry[0].nonzero().cpu().tolist()
+        for e, i in rows:
+            if e > start:
+                self.deadlines.setdefault(e + cfg.skip_frames - 2, []).append(i)
+
+    def due(self, t, p, v, dt):
+        if t == self.start or t == self.next:
+            fire = True
+        elif (
+            self.next >= self.end
+            or t - self.last <= self.window
+            or t not in self.deadlines
+        ):
+            return False
+        else:
+            ids = self.deadlines[t]
+            # Differentiate the existing population from the cohort released this step.
+            # All positions and velocities here are from the current simulated state.
+            r = p[0, ids, None] - p[0, None, :]
+            u = v[0, ids, None] - v[0, None, :]
+            tau = (-(r * u).sum(-1) / u.square().sum(-1).clamp_min(1e-8)).clamp(
+                0, min(24, self.next - t) * dt
+            )
+            d2 = (r + tau[..., None] * u).square().sum(-1)
+            d2[:, ids] = float("inf")
+            fire = bool((d2 < self.distance**2).any())
+            self.decisions.append((t, self.next, fire))
+        if fire:
+            self.slots.append(t)
+            self.last = t
+            if t != self.start:
+                self.next += self.period
+        return fire

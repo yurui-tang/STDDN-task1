@@ -110,8 +110,11 @@ def simulate_depth(model, data, start):
     entry = _new_pedestrian_flags(data).bool()
     observation = _observation_flags(data, cfg, entry).bool()
     remember_goal = getattr(cfg, 'remember_goal', False)
-    clock = None
-    if getattr(cfg, 'clock_mode', None):
+    clock = interaction = None
+    if getattr(cfg, 'clock_mode', None) == 'approach':
+        from refresh_clock import InteractionClock
+        interaction = InteractionClock(cfg, entry, start, terminal)
+    elif getattr(cfg, 'clock_mode', None):
         from refresh_clock import make_clock
         clock = make_clock(cfg, entry, start, terminal)
     p, v, a, dst, did, sf = [x[:, start].clone() for x in
@@ -174,12 +177,18 @@ def simulate_depth(model, data, start):
     encoded = None
     branch = getattr(cfg, 'branch_policy', 'joint')
     for t in range(start, terminal):
-        if (t in clock if clock is not None else t == start or t % controller.risk_check_interval == 0):
+        if interaction is not None:
+            check = interaction.due(t, p, v, data.time_unit)
+        elif clock is not None:
+            check = t in clock
+        else:
+            check = t == start or t % controller.risk_check_interval == 0
+        if check:
             check_frames.append(t)
             # The age test can prove the decision before computing any drift scores.
             # In an empty scene, no refresh is recorded and an open event queue is cleared.
             expired = cfg.expiry_shortcut and controller.global_expiry_due(t)
-            if clock is not None or expired or cfg.fixed_clock:
+            if interaction is not None or clock is not None or expired or cfg.fixed_clock:
                 expired_checks += int(expired)
                 mask = torch.isfinite(p).all(-1)
                 refresh = bool(mask.any())
@@ -252,6 +261,9 @@ def simulate_depth(model, data, start):
     stats = model.last_refresh_stats
     if clock is not None:
         stats['scheduled_frames'] = sorted(clock)
+    if interaction is not None:
+        stats['scheduled_frames'] = interaction.slots
+        stats['approach_decisions'] = interaction.decisions
     stats.update(expired_checks=expired_checks, fixed_clock=cfg.fixed_clock,
                  drift_statistics_scope='evaluated checks only', trim_terminal=cfg.trim_terminal, capture_encoder=cfg.capture_encoder,
                  branch_policy=branch, spatial_frames=spatial_frames, history_frames=history_frames,
