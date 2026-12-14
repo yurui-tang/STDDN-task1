@@ -10,13 +10,13 @@ from benchmark_state_v7 import digest, score, verify_injected
 from models.st_model import _new_pedestrian_flags
 
 
-def methods(p):
+def methods(p, eighths=12):
     return {
         "full": dict(period=1, center="off"),
         "fast": dict(period=p, center="off"),
         "center": dict(period=p, center="history"),
-        "long": dict(period=p * 3 // 2, center="off"),
-        "long_center": dict(period=p * 3 // 2, center="history"),
+        "long": dict(period=p * eighths // 8, center="off"),
+        "long_center": dict(period=p * eighths // 8, center="history"),
     }
 
 
@@ -57,7 +57,7 @@ def main(args):
     inject[: start + 1] = False
     meta["injected"] = int(inject.sum())
     p = RISK["datasets"][args.dataset]["max_cache_age"]
-    rules = methods(p)
+    rules = methods(p, args.eighths)
     paths, samples, refs, legacy = {}, {}, {}, {}
     # The dense reference supplies the target trajectory. Give it a separate
     # warm-up and do not report a speedup from its one timed pass.
@@ -106,4 +106,5 @@ if __name__ == "__main__":
     a.add_argument("--dataset", choices=list(RISK["datasets"]), required=True)
     a.add_argument("--output", required=True)
     a.add_argument("--offset", type=int, default=0)
+    a.add_argument("--eighths", type=int, choices=(9, 12), default=12)
     main(a.parse_args())
