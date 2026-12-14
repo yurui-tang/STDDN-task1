@@ -18,12 +18,19 @@ RISK = json.loads(Path('configs/original_risk.json').read_text())
 POLICIES = {'baseline': 'baseline', 'paper': 'paper_feature_sparse', 'risk': RISK['policy']}
 
 
+FAST = ('eager', 'split', 'graph', 'graph_split')
+POLICIES.update({name: RISK['policy'] for name in FAST})
+
+
 def config_for(dataset, method):
     q = RISK['datasets'][dataset]
     cfg = build_config(dataset, POLICIES[method], 8, False, RISK['dependency_layers'],
                        q['max_cache_age'], RISK['position_error_budget'], RISK['graph_risk_weight'],
                        q['risk_event_interval'], q['risk_graph_interval'], q['risk_check_interval'],
                        0.5, RISK['safety_risk_weight'])
+    cfg.depth_rollout = method in FAST
+    cfg.split_decoder = method in ('split', 'graph_split')
+    cfg.graph_rollout = method in ('graph', 'graph_split')
     cfg.rebuild_dataset = False
     return cfg
 

@@ -701,6 +701,9 @@ class CoupledModel(nn.Module):
         print(f"prediction Model loaded from {model_path} successfully.")
 
     def simulate(self, data, t_start=0):
+        if getattr(self.config, 'depth_rollout', False):
+            from models.depth import rollout
+            return rollout(self, data, t_start)
         args = self.config
         # if load_model:
         #     self.load_model(args, set_model=False, finetune_flag=self.finetune_flag)

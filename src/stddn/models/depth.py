@@ -1,0 +1,179 @@
+"""Refresh-boundary rollout for the batch-one, acceleration STDDN simulator.
+
+No persistent scene cache. Setup, CUDA graph capture and final copies all belong
+inside simulate. A graph covers a single causal step, never a refresh decision.
+"""
+import torch
+import torch.nn.functional as F
+
+from data.data import Pedestrians, RawData
+from target_refresh import TargetRefreshController
+
+
+class SingleFramePedestrians(Pedestrians):
+    @staticmethod
+    def get_heading_direction(velocity):
+        if velocity.shape[-3] != 1:
+            raise ValueError('Single-frame normalization cannot interpolate across frames')
+        # Forward/backward filling cannot change a one-frame velocity.
+        norm = torch.norm(velocity, p=2, dim=-1, keepdim=True)
+        return velocity / torch.where(norm == 0, 0.1, norm)
+
+
+class Decoder:
+    def __init__(self, net, time_emb, split):
+        self.net, self.time, self.split = net, time_emb, split
+        self.static = None
+        if split:
+            linear = net.concat_ped1
+            n = net.input_embedding_layer_spatial.out_features
+            wc, wx, wt = linear.weight.split([linear.in_features-n-3, n, 3], dim=1)
+            self.static_weight = torch.cat((wc, wt), dim=1)
+            self.dynamic_weight = wx.contiguous()
+
+    def refresh(self, ctx):
+        if self.split:
+            ctx = F.linear(torch.cat((ctx, self.time), dim=-1), self.static_weight,
+                           self.net.concat_ped1.bias)
+        # The captured graph always reads from the same address.
+        if self.static is None:
+            self.static = torch.empty_like(ctx)
+        self.static.copy_(ctx)
+
+    def __call__(self, acc, goal):
+        net = self.net
+        emb = net.relu(net.input_embedding_layer_spatial(acc))
+        if self.split:
+            hidden = F.linear(emb, self.dynamic_weight) + self.static
+        else:
+            hidden = net.concat_ped1(torch.cat((self.static, emb, self.time), -1))
+        return net.decode_ped1(net.relu2(hidden)) + goal
+
+
+def simulate_depth(model, data, start):
+    from models.st_model import (_model_destination_acceleration as force,
+                                 _new_pedestrian_flags, _refresh_target_geometry)
+    cfg = model.config
+    if (model.training or torch.is_grad_enabled() or cfg.esti_goal != 'acce' or
+            cfg.refresh_policy != 'risk_budget_global_feature_sparse' or cfg.strict_coverage or
+            cfg.num_history_velocity != 1 or data.position.size(0) != 1):
+        raise ValueError('Depth rollout requires eval, no gradients, global non-strict risk, '
+                         'one scene, acceleration and one velocity history slot')
+    terminal = data.num_frames
+    device = data.position.device
+    if not 0 <= start < terminal or not torch.isfinite(data.position[:, start]).all(-1).any():
+        raise ValueError('Expected a valid active start frame')
+    controller = TargetRefreshController.from_config(cfg, device=device)
+    ped = SingleFramePedestrians()
+    entry = _new_pedestrian_flags(data).bool()
+    p, v, a, dst, did, sf = [x[:, start].clone() for x in
+        (data.position, data.velocity, data.acceleration, data.destination, data.dest_idx, data.self_features)]
+    desired = sf[..., -1:].clone()
+    hist0 = data.self_hist_features[:, start]
+    length = hist0.size(-2)
+    beta = p.new_zeros(1)
+    time = p.new_zeros((*p.shape[:-1], 3))
+    time[..., 2] = 1
+    decoder = Decoder(model.pre_model, time, cfg.split_decoder)
+    # Columns: next position, velocity, acceleration, diagnostic goal and interaction forces.
+    trace = p.new_zeros((1, terminal + 1, p.size(1), 10))
+    trace[:, :start+1, :, :6] = torch.cat([x[:, :start+1] for x in
+                                         (data.position, data.velocity, data.acceleration)], -1)
+    geom = [x[:, start].clone() for x in (data.ped_features, data.obs_features)]
+    dest_features = dst - p
+    dest_features.masked_fill_(dest_features.isnan(), 0.)
+    geom += [dest_features] + [x[:, start].clone() for x in
+            (data.near_ped_idx, data.neigh_ped_mask, data.near_obstacle_idx, data.neigh_obs_mask)]
+    cursor = torch.tensor([start+1], device=device, dtype=torch.long)
+    last_dest = data.dest_num - 1
+
+    def step():
+        # Inputs from a logged frame are admitted only on a rising entry mask.
+        read = cursor.clamp_max(terminal-1)
+        def at(x):
+            return x.index_select(1, read).squeeze(1)
+        entering = at(entry) & (cursor < terminal)
+        new = entering.unsqueeze(-1)
+        goal = force(sf, model.tau)
+        acc = decoder(a, goal)
+        vel = v + a * data.time_unit
+        pos = p + v * data.time_unit
+        idx = did + (torch.norm(p - dst, dim=-1) < 0.5).to(did.dtype)
+        exit_mask = idx > last_dest
+        pos.masked_fill_(exit_mask.unsqueeze(-1), float('nan'))
+        idx -= exit_mask.to(idx.dtype)
+        dest = torch.gather(data.waypoints, 1, idx[:,None,:,None].expand(-1,1,-1,2)).squeeze(1)
+        p.copy_(torch.where(new, at(data.position), pos))
+        v.copy_(torch.where(new, at(data.velocity), vel))
+        a.copy_(torch.where(new, at(data.acceleration), acc))
+        dst.copy_(torch.where(new, at(data.destination), dest))
+        did.copy_(torch.where(entering, at(data.dest_idx), idx))
+        hist_v = torch.where(new, at(data.self_features[..., 2:4]), v)
+        rel = dst - p
+        rel.masked_fill_(rel.isnan(), 0.)
+        sf.copy_(torch.cat((rel, hist_v, a, desired), -1))
+        trace.index_copy_(1, cursor, torch.cat((p, v, a, goal, acc-goal), -1).unsqueeze(1))
+        cursor.add_(1)
+
+    graph = None
+    check_frames = []
+    refresh_frames = []
+    for t in range(start, terminal):
+        if t == start or t % controller.risk_check_interval == 0:
+            check_frames.append(t)
+            goal = force(sf, model.tau)
+            # strict_coverage=False: observe only updates an unused entry_age counter.
+            mask, refresh = controller.risk_budget_refresh_mask(t, p, v, a, goal,
+                                                               entry[:, t], geom[3], geom[4])
+            if refresh:
+                refresh_frames.append(t)
+                sources = controller.source_closure(mask, geom[3], geom[4], controller.dependency_layers)
+                *geom, _ = _refresh_target_geometry(ped, p, v, a, dst, data.obstacles, sources, *geom, cfg)
+                # Reconstruct the last H states once per refresh instead of shifting H at every tick.
+                k = min(t-start, length)
+                history = trace[:, t-k+1:t+1, :, :6].transpose(1, 2)
+                if k < length:
+                    history = torch.cat((hist0[..., k:, :], history), dim=-2)
+                history = history.masked_fill(history.isnan(), 0.)
+                context = (torch.cat((p,v,a), -1), geom[4], sf, geom[3], history,
+                           data.obstacles, geom[5], geom[6])
+                encoded = model.pre_model.encode_cached_context(a, beta, context, time_emb=time)
+                decoder.refresh(encoded[-1])
+                count = int(mask.sum())
+                # Preserve the archived reference's goal-force bookkeeping in the control arm.
+                controller.record_refresh(t, p, v, a, mask, count, count*geom[3].size(-1),
+                                          neigh_index=geom[3], neigh_mask=geom[4])
+        if cfg.graph_rollout and t > start + 2:
+            if graph is None:
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph, stream=torch.cuda.current_stream()):
+                    step()
+            graph.replay()
+        else:
+            step()
+    pos, vel, acc, dest_force, ped_force = [x.contiguous() for x in trace[:, :-1].split(2, dim=-1)]
+    valid = ~pos[..., 0].isnan()
+    valid[:, :start+1] |= data.mask_p[:, :start+1].bool()
+    valid[:, :start] = data.mask_p[:, :start].bool()
+    counted = torch.isfinite(pos[:, start:]).all(-1)
+    counted[:, [t-start for t in check_frames]] = False
+    controller.stats.reused_targets += int(counted.sum())
+    controller.stats.total_steps = terminal-start
+    model.last_refresh_stats = dict(controller.summary(), refresh_frames=refresh_frames,
+                                    graph_rollout=cfg.graph_rollout, split_decoder=cfg.split_decoder)
+    dst0 = data.destination.squeeze(0)
+    return (RawData(pos[0], vel[0], acc[0], dst0, dst0, data.obstacles[0], valid[0].float(),
+                    meta_data=data.meta_data), dest_force, ped_force)
+
+
+def rollout(model, data, start):
+    if not model.config.graph_rollout:
+        return simulate_depth(model, data, start)
+    # The first three real ticks warm the step kernels on the capture stream.
+    stream = torch.cuda.Stream(device=data.position.device)
+    caller = torch.cuda.current_stream()
+    stream.wait_stream(caller)
+    with torch.cuda.stream(stream):
+        out = simulate_depth(model, data, start)
+    caller.wait_stream(stream)
+    return out
