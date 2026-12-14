@@ -1,4 +1,5 @@
 """Paired closed-loop SPDiff validation. Both methods use the same pilot weights and generator states."""
+
 import argparse
 import copy
 import json
@@ -11,6 +12,7 @@ from easydict import EasyDict
 from models.autoencoder import AutoEncoder
 from probe_spdiff import compare, get_data, sha
 from spdiff_cache import FactoredSampler
+from single_frame import heading
 from utils.utils import post_process
 
 
@@ -32,7 +34,7 @@ def main(a):
     cfg.device = "cuda"
     torch.set_num_threads(4)
     val = yaml.safe_load(Path(cfg.data_config).read_text())["valid"][0]
-    weight = f"{a.dataset}_pilot150.pt"
+    weight = f"{a.dataset}_{a.weights}.pt"
     model = AutoEncoder(cfg).cuda()
     model.load_state_dict(
         torch.load(weight, map_location="cuda", weights_only=True)["state"]
@@ -41,6 +43,7 @@ def main(a):
     d = get_data(cfg, val)
     d.time_unit = d.meta_data["time_unit"]
     start = cfg.skip_frames
+    original_heading = model.get_heading_direction
     methods = {
         "original": model.diffusion.sample,
         "batched": FactoredSampler(model.diffusion),
@@ -65,6 +68,7 @@ def main(a):
                 "data/data.py",
                 val,
                 "spdiff_cache.py",
+                "single_frame.py",
                 "rollout_spdiff.py",
                 "probe_spdiff.py",
                 f"configs/{a.dataset}.yaml",
@@ -83,6 +87,9 @@ def main(a):
             if (r + a.offset) % 2 == 0
             else ["batched", "original"]
         ):
+            model.get_heading_direction = (
+                heading if a.direct and method == "batched" else original_heading
+            )
             model.diffusion.sample = methods[method]
             batch = snapshot(d, stop)
             torch.manual_seed(seed)
@@ -138,6 +145,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--dataset", required=True, choices=["gc", "ucy"])
     p.add_argument("--out", required=True)
+    p.add_argument("--weights", choices=["pilot150", "multi300"], default="pilot150")
+    p.add_argument("--direct", action="store_true")
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--length", type=int, default=100000)

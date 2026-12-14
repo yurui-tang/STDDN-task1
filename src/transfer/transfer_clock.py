@@ -1,4 +1,5 @@
 """Apply STDDN's controller, without changing its windows or approach threshold, to SPDiff."""
+
 import argparse
 import json
 import time
@@ -12,16 +13,17 @@ from probe_spdiff import get_data, sha
 from refresh_clock import InteractionClock, make_clock
 from rollout_spdiff import snapshot
 from spdiff_cache import FactoredSampler
+from single_frame import heading
 from utils.utils import post_process
 
 
 class Refresh:
-    def __init__(self, d, cfg, start, mode):
+    def __init__(self, d, cfg, start, mode, period=24):
         active = d.mask_p.bool()
         rises = active.clone()
         rises[1:] &= ~active[:-1]
         cfg.clock_mode = mode
-        cfg.clock_period = 24
+        cfg.clock_period = period
         cfg.approach_distance = 1.0
         self.clock = (
             InteractionClock(cfg, rises[None], start, d.num_frames)
@@ -54,7 +56,7 @@ def main(a):
     cfg.device = "cuda"
     torch.set_num_threads(4)
     val = yaml.safe_load(Path(cfg.data_config).read_text())["valid"][0]
-    weight = f"{a.dataset}_pilot150.pt"
+    weight = f"{a.dataset}_{a.weights}.pt"
     model = AutoEncoder(cfg).cuda()
     model.load_state_dict(
         torch.load(weight, map_location="cuda", weights_only=True)["state"]
@@ -82,6 +84,7 @@ def main(a):
                 "data/data.py",
                 val,
                 "spdiff_cache.py",
+                "single_frame.py",
                 "rollout_spdiff.py",
                 "probe_spdiff.py",
                 "refresh_clock.py",
@@ -94,15 +97,35 @@ def main(a):
     valid = d.mask_p_pred.bool().clone()
     valid[: start + 1] = False
     # Discard the short warm-up. Include the arrival stream conversion and clock construction in each timed pass.
-    for method in ("full", "fixed", "budget", "approach"):
+    original_heading = model.get_heading_direction
+    methods = ["full", "fixed", "budget", "approach"]
+    if a.extended:
+        methods += ["fixed4", "graph4", "graph24", "graph_budget", "heading_control"]
+    for method in methods:
+        model.get_heading_direction = (
+            heading if a.extended and method != "heading_control" else original_heading
+        )
+        period = 4 if method in ("fixed4", "graph4") else 24
+        clock = {
+            "fixed4": "fixed",
+            "graph4": "fixed",
+            "graph24": "fixed",
+            "graph_budget": "budget",
+        }.get(method, method)
         for warm in (True, False):
             stop = min(start + 6, d.num_frames) if warm else d.num_frames
             batch = snapshot(d, stop)
             torch.manual_seed(777)
             torch.cuda.synchronize()
             begin = time.perf_counter()
-            gate = None if method == "full" else Refresh(batch, cfg, start, method)
-            model.diffusion.sample = FactoredSampler(model.diffusion, refresh=gate)
+            gate = (
+                None
+                if method in ("full", "heading_control")
+                else Refresh(batch, cfg, start, clock, period)
+            )
+            model.diffusion.sample = FactoredSampler(
+                model.diffusion, refresh=gate, fresh_history=method.startswith("graph")
+            )
             pred, _, _ = model.generate_multistep_geo(
                 batch, t_start=start, load_model=False
             )
@@ -124,7 +147,17 @@ def main(a):
             assert torch.equal(cpu, torch.get_rng_state()) and torch.equal(
                 gpu, torch.cuda.get_rng_state()
             )
+            if method == "heading_control":
+                assert torch.equal(ref_mask, mask) and torch.equal(
+                    filled[valid], ref[valid]
+                )
+            err = (filled - d.position).norm(dim=-1)[valid]
+            shift = (filled - ref).norm(dim=-1)[valid]
             row = dict(
+                p50=float(err.median()),
+                p95=float(err.quantile(0.95)),
+                p95_shift=float(shift.quantile(0.95)),
+                scored_mask_changes=int((mask[valid] != ref_mask[valid]).sum()),
                 method=method,
                 seconds=wall,
                 scored=int(valid.sum()),
@@ -145,4 +178,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--dataset", required=True, choices=["gc", "ucy"])
     p.add_argument("--out", required=True)
+    p.add_argument("--weights", choices=["pilot150", "multi300"], default="pilot150")
+    p.add_argument("--extended", action="store_true")
     main(p.parse_args())

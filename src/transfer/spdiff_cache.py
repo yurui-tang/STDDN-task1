@@ -1,4 +1,5 @@
 """SPDiff inference bridge for the two released denoisers (batch-one physical rollout)."""
+
 import torch
 
 
@@ -7,7 +8,8 @@ class FactoredSampler:
     The reverse chain and its random draws remain sequential. Cross-frame reuse is opt-in.
     """
 
-    def __init__(self, diffusion, mode="batched", refresh=None):
+    def __init__(self, diffusion, mode="batched", refresh=None, fresh_history=False):
+        self.fresh_history = fresh_history
         if refresh is not None and mode != "batched":
             raise ValueError("Temporal reuse requires the batched encoder")
         self.refresh = refresh
@@ -50,7 +52,7 @@ class FactoredSampler:
             return z.expand(k, *z.shape[1:])
 
         fresh = self.refresh is None or self.refresh(context[0])
-        if fresh:
+        if fresh or self.fresh_history:
             h = net.dropout1(net.relu1(net.history_encoder(context[4])))
             _, (h, _) = net.history_LSTM(h.flatten(0, 1))
             h = net.lstm_output(h.reshape(1, n, -1))
@@ -82,6 +84,15 @@ class FactoredSampler:
                 if self.cache is None:
                     raise RuntimeError("First physical step must refresh")
                 features = self.cache
+                # Keep the personal dynamics current and reuse only social/obstacle context.
+                if self.fresh_history:
+                    width = h.size(-1)
+                    parts = (
+                        (tile(h), features[..., width:])
+                        if gc
+                        else (features[..., :-width], tile(h))
+                    )
+                    features = torch.cat(parts, -1)
         for t in range(k, 0, -1):
             z = torch.randn_like(x) if t > 1 else torch.zeros_like(x)
             emb = time[t - 1 : t]
