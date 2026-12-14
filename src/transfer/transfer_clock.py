@@ -140,6 +140,14 @@ def main(a):
         controls = ["fixed", "center", "graph24"]
         methods = ["full"] + controls[n:] + controls[:n]
         paired = {}
+    if a.transport:
+        from transport_v8 import restore
+        assert a.centered
+        proxy = restore(a.transport)
+        report["files"]["transport_v8.py"] = sha("transport_v8.py")
+        report["proxy"] = sha(a.transport)
+        variants = ["fixed", "graph24", "delta", "plain"]
+        methods = ["full"] + variants[n:] + variants[:n]
     for method in methods:
         model.get_heading_direction = (
             heading if a.extended and method != "heading_control" else original_heading
@@ -147,6 +155,8 @@ def main(a):
         period = 4 if method in ("fixed4", "graph4") else 24
         clock = {
             "center": "fixed",
+            "delta": "fixed",
+            "plain": "fixed",
             "fixed4": "fixed",
             "graph4": "fixed",
             "graph24": "fixed",
@@ -173,6 +183,9 @@ def main(a):
                     refresh=gate,
                     fresh_history=method.startswith("graph"),
                 )
+            if method in ("delta", "plain"):
+                model.diffusion.sample.proxy = proxy
+                model.diffusion.sample.plain = method == "plain"
             pred, _, _ = model.generate_multistep_geo(
                 batch, t_start=start, load_model=False
             )
@@ -223,7 +236,7 @@ def main(a):
             if not a.centered:
                 out.write_text(json.dumps(report, allow_nan=False) + "\n")
     if a.centered:
-        assert len(paired) == 4
+        assert len(paired) == len(methods)
         common = valid.clone()
         for mask, _ in paired.values():
             common &= mask
@@ -249,4 +262,5 @@ if __name__ == "__main__":
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--seed", type=int, default=777)
     p.add_argument("--centered", action="store_true")
+    p.add_argument("--transport")
     main(p.parse_args())

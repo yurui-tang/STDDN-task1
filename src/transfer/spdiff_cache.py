@@ -10,6 +10,8 @@ class FactoredSampler:
 
     def __init__(self, diffusion, mode="batched", refresh=None, fresh_history=False):
         self.fresh_history = fresh_history
+        self.proxy = None
+        self.plain = False
         if refresh is not None and mode != "batched":
             raise ValueError("Temporal reuse requires the batched encoder")
         self.refresh = refresh
@@ -56,6 +58,12 @@ class FactoredSampler:
             h = net.dropout1(net.relu1(net.history_encoder(context[4])))
             _, (h, _) = net.history_LSTM(h.flatten(0, 1))
             h = net.lstm_output(h.reshape(1, n, -1))
+        if self.proxy is not None:
+            z = self.proxy(context[4].nan_to_num().flatten(-2))
+            if fresh:
+                self.proxy_anchor = z
+                self.h_anchor = h
+            h = z if self.plain else self.h_anchor + (z - self.proxy_anchor)
         sf = context[2]
         mag = sf[..., :2].norm(dim=-1, keepdim=True)
         direction = sf[..., :2] / torch.where(mag == 0, 0.1, mag)
@@ -85,7 +93,7 @@ class FactoredSampler:
                     raise RuntimeError("First physical step must refresh")
                 features = self.cache
                 # Keep the personal dynamics current and reuse only social/obstacle context.
-                if self.fresh_history:
+                if self.fresh_history or self.proxy is not None:
                     width = h.size(-1)
                     parts = (
                         (tile(h), features[..., width:])

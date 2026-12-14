@@ -1,0 +1,208 @@
+"""Closed-loop, batch-one topology cache. All graph messages use current states.
+No changes to the backbone or the observation stream. CUDA capture is local to a call.
+"""
+
+import math
+import torch
+from models.depth import Decoder
+from models.st_model import (
+    _new_pedestrian_flags,
+    _observation_flags,
+    _model_destination_acceleration as force,
+)
+from data.data import RawData
+
+
+def nearest(p, ref, v, k, angle, radius, ids=None):
+    if ids is None:
+        r = ref[:, None] - p[:, :, None]
+    else:
+        r = (
+            torch.gather(
+                ref[:, None].expand(-1, p.shape[1], -1, -1),
+                2,
+                ids[..., None].expand(-1, -1, -1, 2),
+            )
+            - p[:, :, None]
+        )
+    r = r.masked_fill(r.isnan(), float("inf"))
+    dist = r.norm(dim=-1)
+    dr = v.nan_to_num()
+    mag = dr.norm(dim=-1, keepdim=True)
+    direction = dr / torch.where(mag == 0, 0.1, mag)
+    cosine = torch.cosine_similarity(r, direction[:, :, None], dim=-1).nan_to_num(
+        nan=-1.0
+    )
+    d, ix = dist.masked_fill(
+        cosine < math.cos(3.14 * angle / 180.0), float("inf")
+    ).sort(-1)
+    ix = ix[..., :k]
+    mask = (d[..., :k] <= radius).float()
+    return (ix if ids is None else ids.gather(-1, ix)), mask
+
+
+def rollout(model, data, start, mode, period, width=16):
+    if (
+        torch.is_grad_enabled()
+        or model.training
+        or data.position.shape[0] != 1
+        or period < 1
+    ):
+        raise ValueError("eval batch 1 only")
+    if mode not in ("live", "frozen", "candidates", "features", "hybrid"):
+        raise ValueError(mode)
+    cfg = model.config
+    net = model.pre_model
+    p, v, a, dst, did, sf = [
+        x[:, start].clone()
+        for x in (
+            data.position,
+            data.velocity,
+            data.acceleration,
+            data.destination,
+            data.dest_idx,
+            data.self_features,
+        )
+    ]
+    end = data.num_frames
+    n = p.size(1)
+    k = min(cfg.topk_ped, n)
+    width = min(width, n)
+    if width < k:
+        raise ValueError("candidate set too small")
+    desired = sf[..., -1:].clone()
+    last = data.dest_num - 1
+    obs = data.obstacles
+    entry = _new_pedestrian_flags(data)
+    observed = _observation_flags(data, cfg, entry).bool()
+    time = p.new_zeros((1, n, 3))
+    time[..., 2] = 1
+    beta = p.new_zeros(1)
+    decoder = Decoder(net, time, False)
+    trace = p.new_zeros((1, end + 1, n, 10))
+    trace[:, : start + 1, :, :6] = torch.cat(
+        [x[:, : start + 1] for x in (data.position, data.velocity, data.acceleration)],
+        -1,
+    )
+    history = data.self_hist_features[:, start].nan_to_num().contiguous()
+    cursor = torch.tensor([start + 1], device=p.device)
+    cached_idx = torch.empty((1, n, k), device=p.device, dtype=torch.long)
+    cached_mask = p.new_empty(1, n, k)
+    ids = cached_idx.new_empty(1, n, width)
+    age = []
+    obs_net = getattr(net, "has_obstacles", False)
+    obs_idx = cached_idx.new_empty(1, n, min(cfg.topk_obs, obs.shape[-2]))
+    obs_mask = torch.empty_like(obs_idx, dtype=p.dtype)
+
+    def encode(rebuild):
+        if mode == "candidates":
+            if rebuild:
+                dist = (
+                    (p[:, None] - p[:, :, None])
+                    .square()
+                    .sum(-1)
+                    .nan_to_num(nan=float("inf"))
+                )
+                ids.copy_(dist.sort(-1).indices[..., :width])
+            ix, mask = nearest(
+                p, p, v, k, cfg.sight_angle_ped, cfg.dist_threshold_ped, ids
+            )
+        elif rebuild:
+            ix, mask = nearest(p, p, v, k, cfg.sight_angle_ped, cfg.dist_threshold_ped)
+            cached_idx.copy_(ix)
+            cached_mask.copy_(mask)
+        else:
+            ix = cached_idx
+            alive = torch.isfinite(p[..., 0])
+            live = alive.gather(1, ix.flatten(1)).view_as(ix)
+            mask = cached_mask * live
+        if obs_net and (rebuild or mode == "candidates"):
+            oi, om = nearest(
+                p, obs, v, cfg.topk_obs, cfg.sight_angle_obs, cfg.dist_threshold_obs
+            )
+            obs_idx.copy_(oi)
+            obs_mask.copy_(om)
+        state = torch.cat((p, v, a), -1)
+        ctx = (state, mask, sf, ix, history, obs, obs_idx, obs_mask)
+        rep = net.encode_cached_context(a, beta, ctx, time_emb=time, trim_terminal=True)
+        decoder.refresh(rep[-1])
+
+    def step(rebuild):
+        if rebuild or mode != "features":
+            encode(rebuild)
+        read = cursor.clamp_max(end - 1)
+
+        def at(x):
+            return x.index_select(1, read).squeeze(1)
+
+        entering = at(observed) & (cursor < end)
+        new = entering.unsqueeze(-1)
+        goal = force(sf, model.tau)
+        acc = decoder(a, goal)
+        vel = v + a * data.time_unit
+        pos = p + v * data.time_unit
+        idx = did + (torch.norm(p - dst, dim=-1) < 0.5).to(did.dtype)
+        gone = idx > last
+        pos.masked_fill_(gone.unsqueeze(-1), float("nan"))
+        idx -= gone.to(idx.dtype)
+        dest = torch.gather(
+            data.waypoints, 1, idx[:, None, :, None].expand(-1, 1, -1, 2)
+        ).squeeze(1)
+        p.copy_(torch.where(new, at(data.position), pos))
+        v.copy_(torch.where(new, at(data.velocity), vel))
+        a.copy_(torch.where(new, at(data.acceleration), acc))
+        dst.copy_(torch.where(new, at(data.destination), dest))
+        did.copy_(torch.where(entering, at(data.dest_idx), idx))
+        prev_v = torch.where(new, at(data.self_features[..., 2:4]), v)
+        rel = dst - p
+        rel.masked_fill_(rel.isnan(), 0.0)
+        sf.copy_(torch.cat((rel, prev_v, a, desired), -1))
+        history.copy_(
+            torch.cat(
+                (history[:, :, 1:], torch.cat((p, v, a), -1).nan_to_num().unsqueeze(2)),
+                2,
+            )
+        )
+        trace.index_copy_(
+            1, cursor, torch.cat((p, v, a, goal, acc - goal), -1).unsqueeze(1)
+        )
+        cursor.add_(1)
+
+    graphs = {}
+    counts = {True: 0, False: 0}
+    for t in range(start, end):
+        fire = t == start or t % period == 0 or mode == "live"
+        if fire:
+            age.append(t)
+        if counts[fire] < 2:
+            step(fire)
+        else:
+            if fire not in graphs:
+                graphs[fire] = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graphs[fire], stream=torch.cuda.current_stream()):
+                    step(fire)
+            graphs[fire].replay()
+        counts[fire] += 1
+    pos, vel, acc, fg, fi = [x.contiguous() for x in trace[:, :-1].split(2, dim=-1)]
+    mask = ~pos[..., 0].isnan()
+    mask[:, : start + 1] |= data.mask_p[:, : start + 1].bool()
+    mask[:, :start] = data.mask_p[:, :start].bool()
+    dst0 = data.destination.squeeze(0)
+    calls = len(age) if mode == "features" else end - start
+    model.last_refresh_stats = dict(
+        model_calls=calls, history_calls=calls, neighbor_updates=age
+    )
+    return (
+        RawData(
+            pos[0],
+            vel[0],
+            acc[0],
+            dst0,
+            dst0,
+            data.obstacles[0],
+            mask[0].float(),
+            meta_data=data.meta_data,
+        ),
+        fg,
+        fi,
+    )
