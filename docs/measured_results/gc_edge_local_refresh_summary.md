@@ -22,7 +22,7 @@ This test separates the architectural change from a simple refresh-frequency cha
 | local dependency layers | 2 |
 | seed | 777 and 778 |
 
-At a refresh event, the candidate builds a compact subgraph around selected targets, runs the original encoder only on that subgraph, and merges the refreshed target rows back into the full cache. Unselected rows keep the learned state prediction path.
+At a refresh event, the candidate builds a compact subgraph around selected targets, runs the original encoder only on that subgraph, and merges the refreshed target rows back into the full cache. At a local refresh, unselected rows retain the previous cached representation. This historical experiment used a finite-pair MAE. See the [current protocol](../DEPTH_ROUTE.md) for the full-label comparison.
 
 ## Measured comparison
 

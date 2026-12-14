@@ -1,21 +1,43 @@
-# Depth route
+# STDDN 任务一进展 · 2026-12-14
 
-The active route is a core interaction-module refinement for STDDN.
+[配对实验表](measured_results/v5/RESULTS.md) · [完整耗时和逐项误差](measured_results/v5/) · [运行入口](../src/stddn/benchmark_depth_v5.py)
 
-## Implemented mechanism
+## 当前选择
 
-`st_model.py` loads the recovered `EdgeInteractionStateUpdater` checkpoint inside the cached pedestrian interaction path. The updater predicts the next interaction state and a calibrated risk value from the cached node state, edge features, neighbor states, self features, and cache age.
+保留 12 月 2 日风险预算全局刷新策略、四个场景的原参数和模型权重。以 `fast` 作为当前推理候选。训练流程和默认 `simulate` 入口保持原样，通过基准程序的 `--methods risk fast` 启用配对比较。当前只验证了 STDDN 的两种历史编码网络与四个验证场景。
 
-The new local branch adds a second mechanism. When a selected target requires a refresh, it builds a dependency-closed local subgraph, runs the original STDDN interaction encoder on that subgraph, and merges only the refreshed target rows into the full cache. Unselected rows continue through the learned interaction-state update path.
+### 一次刷新之间做了什么
 
-This changes the core interaction representation update. It is deeper than changing only the outer simulation schedule, while preserving the original STDDN encoder and decoder.
+- 原版每步维护历史窗口、计算行人目标力、判断活跃状态并在 CPU 和 GPU 之间交换部分判断结果。新版从已经生成的轨迹取最近的历史窗口，仅在编码时组装窗口。起点之前的历史来自原输入。单帧朝向直接向量归一化，行人进入和抵达终点用张量掩码处理。每步仍计算解码器和运动学更新，当前步只读取当前状态及下一帧按协议允许的新入场行人。CUDA Graph 在同一次仿真内部捕获并重放一步，检查点由外层循环处理。
+- 在两种 EGNN 交互编码器中，最后一层的隐状态由边消息和上一层隐状态决定。该层的坐标、速度和加速度输出没有后续消费者。`trim_terminal` 保留消息及隐状态更新，跳过该层的坐标相关计算。前面各层的坐标仍参与下一层距离计算，不能裁掉。该选项默认关闭，原有权重和训练路径不变。
+- 在全局刷新检查点，设上一次全局刷新为 `g`，当前步为 `t`，最大缓存年龄为 `A`，事件窗口为 `E`。若 `t-g >= max(A,E)`，每个已初始化行人的上次刷新都不晚于 `g`，因而满足年龄条件。未初始化行人的事件窗口也已开启。此时只需检查当前是否有人，有人就全局刷新。其他情况仍执行原风险计算。此推导针对全局策略的刷新决定，不提供轨迹误差上界。跳过的检查没有计算漂移值，日志中的最大漂移与触发计数仅覆盖实际求值的检查。
 
-## Current evidence
+## 如何读消融表
 
-The GC controlled comparison uses threshold 0.95, risk fraction 0.20, check interval 16, maximum cache age 128, and two local dependency layers. Two independent processes measured 4.863 and 4.802 seconds for the local method. The paired baseline measured 17.852 and 17.828 seconds. MAE was 1.089037 for the local method and 1.118242 for the baseline.
+`risk` 为原风险预算版，`graph` 为上述执行优化，`trim` 在 `graph` 上加末层裁剪，`expiry` 在 `graph` 上加到期判断，`fast` 同时启用两项。`fixed` 与 `fast` 共用执行方式和末层裁剪，在相同检查点只要有活跃行人就刷新。这里的 `fixed` 与 12 月 2 日 `(8,8,9)` 的 `paper_feature_sparse` 是两种不同的对照。`model_calls` 只计交互编码次数，解码器每步都运行。
 
-The local method currently has a higher collision count than the baseline in this recovered evaluation path. The metric coverage is also incomplete because the evaluator reports only finite prediction and label pairs. The result therefore supports continued development of the core-module route, but it does not establish a final publication claim.
+GC 同进程消融中，原版耗时 1.5277 秒，执行优化后 0.3377 秒，单加末层裁剪后 0.3078 秒，单加到期判断后 0.2893 秒，两项同时启用后 0.2696 秒。大部分收益来自执行路径。相对于同样做过执行优化的版本，两项合并节省约 20% 时间。单项收益存在重叠，不能相加。
 
-## Next technical gate
+## 有哪些限制
 
-The next gate is a controlled safety-aware refresh study. It should compare risk-only local refresh, risk plus topology refresh, and the original global edge refresh on the same valid evaluation subset. The comparison must report finite-label coverage, collision count, MAE, FDE, refresh calls, effective source nodes, and the exact checkpoint hash.
+- 原配置的检查间隔与缓存年龄上限相同。GC、UCY 和 HOTEL 上，`fixed` 与 `risk` 的位置逐点一致。ETH 上 `fixed` 多一次编码。仅凭这四个场景无法证明原风险评分优于同周期刷新。
+- GC 检查间隔缩至 6 步、最大年龄仍为 24 步时，`fast` 与相同参数的 `risk` 轨迹仍一致。`fast` 编码 39 次，`fixed` 编码 121 次。碰撞各为 784 和 724。这组只是检验提前决策的压力测试，主结果继续沿用原配置。碰撞按原 `collision_count` 在 0.5 阈值统计。
+- 单独拆分解码器的固定线性项（`split` 和 `graph_split`）会改变浮点求和顺序，收益也随场景变化。单独重放整个编码器（`replay` 和 `core`）同样缺少一致收益。主方案没有启用这两项。
+- 独立更新历史和交互的尝试中，`skip` 隔次跳过两者，`temporal` 在被跳过的时刻只更新历史。`guard` 和 `guard_tight` 根据替换历史前后的解码加速度差决定是否补算交互，使用的启发式阈值分别为 0.5 和 0.05。GC 上 `temporal` 将交互次数从 31 降到 16，但碰撞从 752 增至 786。ETH 从 694 增至 730。未作为主方案。
+- 先前的学习式边状态方法保留作探索记录。原比较程序按有限预测位置计算 MAE，和本轮完整标签口径不同。局部更新时，未选中行人沿用旧缓存。旧版风险预算路径没有在 `record_refresh` 中传入目标力，复现实验沿用这一行为。因此目标力漂移项也不能解释成相对于上次刷新的真实变化。
+- 这里只测单场景批次、加速度模式、速度历史长度为 1、无严格覆盖、全局风险更新的推理。跨模型复用和训练速度都没有测量。原始数据、权重和运行环境与代码仓库分开保存。
+
+## 复现
+
+在已恢复原始数据、缓存和权重的工程根目录执行。`src/stddn` 对应服务器工程根目录。运行时需在环境脚本中使用实际工程路径。
+
+```bash
+source env_task1.sh
+python test_depth.py -v
+python benchmark_depth_v5.py --dataset gc --methods risk graph trim expiry fast fixed \
+  --warmup 1 --rounds 2 --output results/check_gc.json
+```
+
+完整主表由仓库的 `scripts/reproduce_depth.sh` 从上述工程根目录启动。该脚本创建新输出目录，避免覆盖既有结果。补充消融可用 `--methods risk eager graph split graph_split`、`--methods risk graph trim replay core`、`--methods risk graph temporal skip guard guard_tight` 分别运行。确定性检查和耗时汇总可以在仓库根目录执行 `python scripts/verify_depth.py`，只需要 Python 标准库。该程序读取已提交的各组原始记录，校验六类输出、权重标识、计时顺序及完整性，再生成结果表。
+
+计时使用 RTX 3090、FP32、PyTorch 2.3.0a0+6ddf5cf85e.nv24.04、CUDA 12.4。每次运行前单独复制输入张量。CUDA 同步后开始墙钟计时，完整执行 `model.simulate`，再次同步后结束。图捕获、刷新判断、编码、解码、积分和返回结果组装均计时。加载数据、构建模型、输入复制和评估不计时。速度统计按进程内中位数再取跨进程中位数。有效标签上的 MAE、MSE 按原 `post_process` 规则补齐，FDE 和碰撞使用原始轨迹。`gc_pilot.json` 没有预热，只保留作为复现记录。

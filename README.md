@@ -2,9 +2,13 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
-## Scope
+## Current inference candidate
 
-The current task keeps the original cache/on-demand refresh method as the baseline. The active research route is depth. The planned change is to connect edge-level interaction-state prediction to the STDDN interaction-feature refresh decision, so the learned state is used inside the core refresh path and can decide which interaction features need recomputation.
+The `fast` variant retains the archived risk-budget schedule and trained weights. It replays the causal simulation step, reconstructs history at refresh time, skips unused terminal EGNN coordinate outputs and short-circuits decisions already determined by cache age. The original `risk` path remains available for paired verification.
+
+- [研究进展与实验边界](docs/DEPTH_ROUTE.md)
+- [四场景结果及消融](docs/measured_results/v5/RESULTS.md)
+- [复现实验](scripts/reproduce_depth.sh) and [offline evidence checks](scripts/verify_depth.py)
 
 ## Repository layout
 
