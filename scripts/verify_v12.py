@@ -14,9 +14,9 @@ BASE = ROOT / "docs/measured_results/v12"
 SIZES = dict(main=4, extra=10, factors=4, entry=4, zara=4)
 
 
-def sha(name):
+def sha(name, current=False):
     # V12 was measured before adding the optional feedback path. Pin the old blob.
-    if name == "topology_v9.py":
+    if name == "topology_v9.py" and not current:
         return "a866665077e977b2e04b67f705810718d147055701d1b38681c7e0816c276447"
 
     return hashlib.sha256((SRC / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
@@ -34,7 +34,8 @@ def read(file, section):
         meta["reference"] == "live" and args["student"] == 830 and args["rounds"] == 2
     )
     for name, check in meta["source"].items():
-        assert sha(name) == check, (file.name, name, check, sha(name))
+        expected = sha(name, current=section == "controls")
+        assert expected == check, (file.name, name, check, expected)
     if section == "zara":
         assert sha("zara_v12.py") == args["conversion"] and args["dataset"] == "eth"
         assert meta["clip"] == args["zara"] * 10000 + args["seconds"]
@@ -100,7 +101,10 @@ def section_data(section, base, ids, partial):
         raw[key][rep] = res
         build.append(cost)
     if not partial:
-        assert len(raw) == SIZES[section], (section, len(raw))
+        assert len(raw) == (4 if section == "controls" else SIZES[section]), (
+            section,
+            len(raw),
+        )
     combined = {}
     for (name, clip), runs in raw.items():
         if not partial:
