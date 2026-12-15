@@ -16,6 +16,9 @@ SIZES = dict(main=4, extra=10, factors=4, entry=4, zara=4)
 
 def sha(name, current=False):
     # V12 was measured before adding the optional feedback path. Pin the old blob.
+    # The control and V13 runs used b6b5630 before the V14 spatial interface.
+    if name == "topology_v9.py" and current:
+        return "165480f655182bd42a5b4adf5914107234de35b261fcf94076dc738c6ab1af7f"
     if name == "topology_v9.py" and not current:
         return "a866665077e977b2e04b67f705810718d147055701d1b38681c7e0816c276447"
 
