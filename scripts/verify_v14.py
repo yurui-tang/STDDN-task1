@@ -26,6 +26,8 @@ PHASES = dict(
     free_extra=(10, 1),
     free_zara=(8, 1),
     free_entry=(4, 1),
+    fit=(4, 1),
+    fitfast=(4, 1),
 )
 NAMES = ("gc", "eth", "hotel", "ucy")
 
@@ -49,7 +51,7 @@ def source(commit, name):
     else:
         raw = path.read_bytes().replace(b"\r\n", b"\n")
     # The second runner used a Git archive produced on Windows (config files only).
-    if name.startswith("configs/") and commit == "f28093d":
+    if name.startswith("configs/") and commit in ("f28093d", "da5a3e9"):
         raw = raw.replace(b"\n", b"\r\n")
     return hashlib.sha256(raw).hexdigest()
 
@@ -64,6 +66,14 @@ def validate(obj, phase, known):
         if phase.startswith("free") or phase in ("isolated", "secant")
         else "6d8f9da"
     )
+    if phase in ("fit", "fitfast"):
+        commit = "da5a3e9"
+        cal = m["calibration"]
+        assert cal["ridge"] == 1 and cal["stride"] == 5 and sum(cal["samples"]) > 0
+        cfg = f"configs/data_configs/data_finetune_{d}.yaml"
+        assert source(commit, cfg) == cal["split"]
+        training = (ROOT / "src/stddn" / cfg).read_text().split("\nvalid:")[0]
+        assert len(cal["files"]) == 3 and all(f in training for f in cal["files"])
     for name, cert in m["source"].items():
         assert source(commit, name) == cert, (name, phase, source(commit, name), cert)
     assert (
@@ -71,13 +81,14 @@ def validate(obj, phase, known):
         and m["dtype"] == "torch.float32"
         and m["gpu"] == "NVIDIA GeForce RTX 3090"
     )
-    assert a["exact"] == (phase in ("space", "dev", "isolated"))
+    assert a["exact"] == (phase in ("space", "dev", "isolated", "fit"))
     assert a["injection"] == ("entry" if phase.endswith("entry") else "window")
     assert a["rounds"] == (
         2
         if phase in ("main", "free")
         else 0
-        if phase.startswith("free_") or phase in ("isolated", "dev", "secant")
+        if phase.startswith("free_")
+        or phase in ("isolated", "dev", "secant", "fit", "fitfast")
         else 1
     )
     v12 = known[d]
@@ -122,7 +133,7 @@ def validate(obj, phase, known):
     start, end = m["start"], m["shape"][0]
     out = {}
     for k in keys:
-        free = k.startswith("free")
+        free = k.startswith(("free", "linearfit_", "meanfit_", "fit_", "hybrid_"))
         period = 1 if k == "live" or (free and a["exact"]) else int(k.split("_")[-1])
         assert paths[k] == [
             t for t in range(start, end) if t == start or t % period == 0
