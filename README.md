@@ -2,6 +2,12 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
+## V14 ｜ 邻居属性的联合响应与空间免刷新
+
+[实验和复评](docs/TASK1_V14.md) · [推导与复现](docs/REPRODUCE_V14.md) · [实验方案](docs/V14_PROTOCOL.md) · [原始记录](docs/measured_results/v14/) · [对照图](docs/figures/v14_evidence.png)
+
+在完整 Git 仓库中执行 `python scripts/verify_v14.py` 可复核。免刷新降低耗时，部分片段的误差上升，旧路径仍可用。
+
 ## V12 | 复用帧也响应当前邻域变化
 
 [方法、闭环结果与创新复评](docs/TASK1_V12.md) · [复核与复现](docs/REPRODUCE_V12.md) · [原始记录](docs/measured_results/v12/) · [误差反馈的负结果](docs/measured_results/v13/)

@@ -50,6 +50,7 @@ bash scripts/run_v14.sh "$out/raw" "$ZARA_INPUT"
 bash scripts/free_v14.sh "$out/raw"
 bash scripts/transfer_v14.sh "$out/raw" "$ZARA_INPUT"
 bash scripts/fit_v14.sh "$out/raw"
+bash scripts/swap_v14.sh "$out/raw"
 source "$root/src/stddn/env_task1.sh"
 python -m unittest discover -p 'test_*.py' -v
 for d in gc eth hotel ucy; do
@@ -57,3 +58,5 @@ for d in gc eth hotel ucy; do
   python check_v14.py "$d" "$out/raw/check"
 done
 ```
+
+最后追加的交换试验和同周期 8 帧实验对应 `b4b166c`。重绘主图使用 `python scripts/plot_v14.py`，需 Matplotlib 及中文字体。

@@ -28,6 +28,7 @@ PHASES = dict(
     free_entry=(4, 1),
     fit=(4, 1),
     fitfast=(4, 1),
+    eight=(4, 1),
 )
 NAMES = ("gc", "eth", "hotel", "ucy")
 
@@ -66,6 +67,8 @@ def validate(obj, phase, known):
         if phase.startswith("free") or phase in ("isolated", "secant")
         else "6d8f9da"
     )
+    if phase == "eight":
+        commit = "da5a3e9"
     if phase in ("fit", "fitfast"):
         commit = "da5a3e9"
         cal = m["calibration"]
@@ -88,7 +91,7 @@ def validate(obj, phase, known):
         if phase in ("main", "free")
         else 0
         if phase.startswith("free_")
-        or phase in ("isolated", "dev", "secant", "fit", "fitfast")
+        or phase in ("isolated", "dev", "secant", "fit", "fitfast", "eight")
         else 1
     )
     v12 = known[d]
@@ -285,6 +288,48 @@ if __name__ == "__main__":
         result[p] = aggregate(p, known)
         print(p, {k: round(v["mm"], 5) for k, v in result[p]["mean"].items()})
     if not args.partial:
+        exchange = []
+        for d in NAMES:
+            item = json.loads((BASE / f"raw/swap/{d}.json").read_bytes())
+            for name, h in item["source"].items():
+                assert source("b4b166c", name) == h
+            assert (
+                item["checkpoint"] == known[d]["checkpoint"] and len(item["rows"]) == 30
+            )
+            for x in item["rows"]:
+                assert (
+                    len(x) == 6
+                    and x[2] > 0
+                    and math.isclose(x[3], x[2], abs_tol=1e-6)
+                    and math.isclose(x[4], x[2], abs_tol=1e-6)
+                )
+            exchange.extend(item["rows"])
+        result["swap"] = {
+            "n": len(exchange),
+            "mean": [stats.mean(y) for y in zip(*exchange)],
+            "wins": sum(x[5] < x[4] for x in exchange),
+        }
+        combined = [
+            row
+            for phase in ["free", "free_extra", "free_zara"]
+            for row in result[phase]["clips"].values()
+        ]
+        assert len(combined) == 22
+        result["all22"] = {
+            k: {
+                "mm": stats.mean(row[k]["mm"] for row in combined),
+                "wins_against_v12": sum(
+                    row[k]["mm"] < row["retain_12"]["mm"] for row in combined
+                ),
+                "wins_against_freefirst": sum(
+                    row[k]["mm"] < row["freefirst_12"]["mm"] for row in combined
+                ),
+                "within_1_2_5mm": [
+                    sum(row[k]["mm"] <= tol for row in combined) for tol in (1, 2, 5)
+                ],
+            }
+            for k in ["retain_12", "freefirst_12", "free_12", "free_8"]
+        }
         result["checks"] = diagnostics(known)
         path = BASE / "summary.json"
         if args.save:
