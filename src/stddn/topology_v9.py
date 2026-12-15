@@ -42,7 +42,7 @@ def nearest(p, ref, v, k, angle, radius, ids=None):
     return (ix if ids is None else ids.gather(-1, ix)), mask
 
 
-def rollout(model, data, start, mode, period, width=16):
+def rollout(model, data, start, mode, period, width=16, policy=None):
     if (
         torch.is_grad_enabled()
         or model.training
@@ -129,6 +129,9 @@ def rollout(model, data, start, mode, period, width=16):
     if mode in MODES:
         transport = LocalGraph(net, cfg, p, obs, mode)
 
+    if policy is not None and mode != "retain":
+        raise ValueError("the feedback protocol requires the calibrated chart")
+
     def encode(rebuild):
         if mode == "candidates":
             if rebuild:
@@ -174,6 +177,12 @@ def rollout(model, data, start, mode, period, width=16):
                 transport.base.masked_fill_(missing, 0.0)
 
     def step(rebuild):
+        feedback = rebuild and policy is not None and policy.measure and len(age) > 1
+        if feedback:
+            # Query the old chart before encode replaces its anchor, at exactly the
+            # same on-policy state as the new full evaluation. The goal cancels.
+            decoder.refresh(transport.current(history, p, v, a))
+            approx = decoder(a, 0.0)
         if rebuild or (mode != "features" and not transport):
             encode(rebuild)
         elif mode in MODES:
@@ -189,6 +198,8 @@ def rollout(model, data, start, mode, period, width=16):
         new = entering.unsqueeze(-1)
         goal = force(sf, model.tau)
         acc = decoder(a, goal)
+        if feedback:
+            policy.observe(p, approx - (acc - goal))
         vel = v + a * data.time_unit
         pos = p + v * data.time_unit
         idx = did + (torch.norm(p - dst, dim=-1) < 0.5).to(did.dtype)
@@ -223,6 +234,8 @@ def rollout(model, data, start, mode, period, width=16):
     try:
         for t in range(start, end):
             fire = t == start or t % period == 0 or mode == "live"
+            if policy is not None:
+                fire = policy.due(t, start)
             if fire:
                 age.append(t)
             if counts[fire] < 2:
@@ -236,6 +249,8 @@ def rollout(model, data, start, mode, period, width=16):
                         step(fire)
                 graphs[fire].replay()
             counts[fire] += 1
+            if fire and policy is not None:
+                policy.commit(t, data.time_unit)
     finally:
         if transport:
             transport.close()
@@ -245,10 +260,12 @@ def rollout(model, data, start, mode, period, width=16):
     mask[:, :start] = data.mask_p[:, :start].bool()
     dst0 = data.destination.squeeze(0)
     calls = len(age) if mode == "features" or transport else end - start
+    extra = max(calls - 1, 0) if policy is not None and policy.measure else 0
     model.last_refresh_stats = dict(
         model_calls=calls,
         history_calls=end - start if mode == "oracleh" else calls,
-        proxy_calls=(
+        proxy_calls=extra
+        + (
             end - start
             if mode in ("joint", "temporal", "response", "zero", "cold", *MODES)
             else end - start - calls
@@ -260,7 +277,7 @@ def rollout(model, data, start, mode, period, width=16):
         else calls,
         edge_calls=calls,
         neighbor_updates=age,
-        moment_calls=(end - start - (calls if mode == "plain" else 0))
+        moment_calls=(extra + end - start - (calls if mode == "plain" else 0))
         if mode in MODES
         else 0,
     )
