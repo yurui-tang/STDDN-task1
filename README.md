@@ -2,6 +2,10 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
+## V12 | 复用帧也响应当前邻域变化
+
+[方法、闭环结果与创新复评](docs/TASK1_V12.md) · [复核与复现](docs/REPRODUCE_V12.md) · [原始记录](docs/measured_results/v12/) · [误差反馈的负结果](docs/measured_results/v13/)
+
 [2026-12-15 创新复评、TEC-RL 跨架构实测与换机恢复](docs/TRANSFER_DEC15.md) · [独立核验](scripts/verify_tecrl.py)
 
 ## V10–V11 | 跨帧图消息复用与个体运动响应

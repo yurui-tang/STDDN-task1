@@ -183,6 +183,48 @@ def residual(name, ref):
     return dict(lags=summary, shrink_range=[min(ratios), max(ratios)])
 
 
+def check_structure(frozen):
+    rows = {}
+    for name in NAMES:
+        d = load(BASE / "structure" / f"{name}.json")
+        meta = d["meta"]
+        check_hashes(meta)
+        orig = load(BASE / "exact" / f"{name}_0.json")["meta"]
+        assert all(
+            meta[k] == orig[k]
+            for k in (
+                "history",
+                "start",
+                "shape",
+                "digest",
+                "checkpoint",
+                "dt",
+                "gpu",
+                "dtype",
+            )
+        )
+        vals = d["metrics"]
+        assert (
+            vals["live"]["drift"] == 0
+            and vals["retain"]["drift"] == frozen[name]["retain_12"]["drift"]
+        )
+        assert len({v["matched_n"] for v in vals.values()}) == 1
+        rows[name] = {}
+        for m in ("affine", "bias", "slope", "bilinear", "interaction", "retain"):
+            v = vals[m]
+            assert math.isclose(
+                v["drift"],
+                sum(t["drift_sum"] for t in v["blocks"]) / v["n"],
+                abs_tol=1e-8,
+                rel_tol=1.0e-5,
+            )
+            rows[name][m] = 100 * v["drift"]
+    avg = {m: stats.mean(r[m] for r in rows.values()) for m in rows["gc"]}
+    pct = {m: 100 * (1 - avg["retain"] / v) for m, v in avg.items()}
+    print("Structure (cm)", avg, "reduction (%)", pct)
+    return dict(rows_cm=rows, mean_cm=avg, reduction_pct=pct)
+
+
 def verify(exact=True):
     data = load(BASE / "summary.json")
     clips = data["clips"]
@@ -266,6 +308,7 @@ def verify(exact=True):
         controls=ctrl,
         feedback=f,
         exact=ex,
+        structure=check_structure(frozen) if exact else None,
         by_dataset=grouped,
         equal=means,
         primary=primary,
