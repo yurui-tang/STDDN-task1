@@ -123,7 +123,7 @@ def _read(
                 * x
                 * (tl.load(t + (8 + f) * D) - tl.load(t + (f - 8) * D))
             )
-    if MODE == "count" or MODE == "locked" or MODE == "degree":
+    if (MODE == "count" or MODE == "locked") or MODE == "degree":
         out += tl.load(t + 3 * D) * 2.0
         if not OBS:
             out += (
