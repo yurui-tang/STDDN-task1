@@ -14,6 +14,7 @@ from interventions_v8 import load_clip
 from models.st_model import _observation_flags, _new_pedestrian_flags
 from poly_v14 import CENTER, Polynomial, compile_poly, restrict
 from transport_v8 import restore
+from controls_v14 import FreeGraph, Extrapolate
 
 
 @torch.inference_mode()
@@ -36,6 +37,7 @@ def run(args, tr, scene, start, clip):
         obstacles=data.obstacles.shape[1],
     )
     for name in (
+        "controls_v14",
         "poly_v14",
         "kernel_v14",
         "study_v14",
@@ -91,6 +93,19 @@ def run(args, tr, scene, start, clip):
             hook = (
                 args.exact and method != "live" and not method.startswith("features_")
             )
+            if key in ("free", "freefirst", "freecurv"):
+                cfg.poly = (
+                    restrict(tab, "curvature") if key == "freecurv" else tab,
+                    center,
+                    key,
+                )
+                cfg.spatial_cls = FreeGraph
+                cfg.direct_lstm = args.exact
+                method = "retain_" + name.split("_")[1]
+            if key in ("secant", "norm"):
+                cfg.spatial_cls = Extrapolate
+                cfg.control = key
+                method = "retain_" + name.split("_")[1]
             if hook:
                 cfg.proxy = ExactHistory(net)
             try:
@@ -103,6 +118,9 @@ def run(args, tr, scene, start, clip):
                 "neighbor_updates",
                 st.get("spatial_frames", st.get("refresh_frames", [])),
             )
+            if cfg.spatial_cls is FreeGraph:
+                assert not path and st["edge_calls"] == 0
+                path = st["history_frames"]
             if name in refs:
                 assert path == paths[name]
                 for a, b in zip(refs[name], (traj.position, traj.mask_p)):
@@ -111,7 +129,15 @@ def run(args, tr, scene, start, clip):
                 refs[name] = (traj.position.clone(), traj.mask_p.clone())
                 paths[name] = path
             samples.append(
-                dict(method=name, round=r, seconds=seconds, calls=st["model_calls"])
+                dict(
+                    method=name,
+                    round=r,
+                    seconds=seconds,
+                    calls=st["model_calls"],
+                    history=len(path)
+                    if args.exact == False
+                    else scene.position.shape[0] - start,
+                )
             )
     refs["full"] = refs["live"]
     vals = score(scene, start, refs)

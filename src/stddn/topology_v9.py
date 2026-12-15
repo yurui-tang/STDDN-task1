@@ -177,6 +177,8 @@ def rollout(model, data, start, mode, period, width=16, policy=None):
                 transport.h.masked_fill_(missing, 0.0)
                 transport.base.masked_fill_(missing, 0.0)
 
+    history_only = getattr(transport, "history_only", False)
+
     def step(rebuild):
         feedback = rebuild and policy is not None and policy.measure and len(age) > 1
         if feedback:
@@ -184,7 +186,9 @@ def rollout(model, data, start, mode, period, width=16, policy=None):
             # same on-policy state as the new full evaluation. The goal cancels.
             decoder.refresh(transport.current(history, p, v, a))
             approx = decoder(a, 0.0)
-        if rebuild or (mode != "features" and not transport):
+        if history_only:
+            decoder.refresh(transport.advance(history, p, v, a, rebuild))
+        elif rebuild or (mode != "features" and not transport):
             encode(rebuild)
         elif mode in MODES:
             decoder.refresh(transport.current(history, p, v, a))
@@ -282,6 +286,17 @@ def rollout(model, data, start, mode, period, width=16, policy=None):
         if mode in MODES
         else 0,
     )
+    if history_only:
+        model.last_refresh_stats.update(
+            model_calls=0,
+            edge_calls=0,
+            receiver_calls=0,
+            neighbor_updates=[],
+            history_frames=age if not transport.direct else list(range(start, end)),
+            history_calls=end - start if transport.direct else calls,
+            proxy_calls=0 if transport.direct else end - start,
+            moment_calls=end - start,
+        )
     return (
         RawData(
             pos[0],
