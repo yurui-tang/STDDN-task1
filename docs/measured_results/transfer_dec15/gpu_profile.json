@@ -1,0 +1,151 @@
+[
+  {
+    "time": "2026-12-15T08:46:17+0800",
+    "event": "start",
+    "idle": 2,
+    "seconds": 20
+  },
+  {
+    "time": "2026-12-15T08:46:17+0800",
+    "event": "idle"
+  },
+  {
+    "time": "2026-12-15T08:46:23+0800",
+    "event": "profile",
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+    "dtype": "fp32",
+    "data": "GC_Dataset_ped1-12685_time2344-2404_interp9_xrange5-25_yrange15-35.npy",
+    "windows": 21418,
+    "warmup": 4,
+    "raw_feature_rmse": 0.0017799673369154334
+  },
+  {
+    "time": "2026-12-15T08:46:25+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 16384,
+    "blocks": 1,
+    "per_block": 32,
+    "median_us": 66515.91,
+    "windows_per_s": 246317
+  },
+  {
+    "time": "2026-12-15T08:46:27+0800",
+    "event": "batch",
+    "method": "proxy",
+    "batch": 16384,
+    "blocks": 217,
+    "per_block": 32,
+    "median_us": 288.55,
+    "windows_per_s": 56759917
+  },
+  {
+    "time": "2026-12-15T08:46:29+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 4096,
+    "blocks": 4,
+    "per_block": 32,
+    "median_us": 16750.65,
+    "windows_per_s": 244553
+  },
+  {
+    "time": "2026-12-15T08:46:31+0800",
+    "event": "batch",
+    "method": "proxy",
+    "batch": 4096,
+    "blocks": 792,
+    "per_block": 32,
+    "median_us": 78.73,
+    "windows_per_s": 51877661
+  },
+  {
+    "time": "2026-12-15T08:46:34+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 2048,
+    "blocks": 8,
+    "per_block": 32,
+    "median_us": 8446.62,
+    "windows_per_s": 242344
+  },
+  {
+    "time": "2026-12-15T08:46:36+0800",
+    "event": "batch",
+    "method": "proxy",
+    "batch": 2048,
+    "blocks": 876,
+    "per_block": 32,
+    "median_us": 71.13,
+    "windows_per_s": 28709401
+  },
+  {
+    "time": "2026-12-15T08:46:38+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 8192,
+    "blocks": 2,
+    "per_block": 32,
+    "median_us": 33344.6,
+    "windows_per_s": 245677
+  },
+  {
+    "time": "2026-12-15T08:46:40+0800",
+    "event": "batch",
+    "method": "proxy",
+    "batch": 8192,
+    "blocks": 427,
+    "per_block": 32,
+    "median_us": 146.12,
+    "windows_per_s": 55967305
+  },
+  {
+    "time": "2026-12-15T08:46:42+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 16384,
+    "blocks": 1,
+    "per_block": 32,
+    "median_us": 66532.89,
+    "windows_per_s": 246254
+  },
+  {
+    "time": "2026-12-15T08:46:43+0800",
+    "event": "batch",
+    "method": "proxy",
+    "batch": 16384,
+    "blocks": 73,
+    "per_block": 32,
+    "median_us": 288.54,
+    "windows_per_s": 56537718
+  },
+  {
+    "time": "2026-12-15T08:46:44+0800",
+    "event": "window",
+    "reason": "finished",
+    "rc": 0,
+    "utilization_pct": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      99,
+      99,
+      100,
+      100,
+      67,
+      68,
+      100,
+      100,
+      99,
+      99,
+      100,
+      100,
+      100
+    ],
+    "median_pct": 100
+  }
+]

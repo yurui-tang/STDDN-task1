@@ -1,0 +1,45 @@
+[
+  {
+    "time": "2026-12-15T08:47:28+0800",
+    "event": "start",
+    "idle": 1,
+    "seconds": 60
+  },
+  {
+    "time": "2026-12-15T08:47:28+0800",
+    "event": "idle"
+  },
+  {
+    "time": "2026-12-15T08:47:33+0800",
+    "event": "profile",
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+    "dtype": "fp32",
+    "data": "GC_Dataset_ped1-12685_time2344-2404_interp9_xrange5-25_yrange15-35.npy",
+    "windows": 21418,
+    "warmup": 4,
+    "raw_feature_rmse": 0.0017799673369154334
+  },
+  {
+    "time": "2026-12-15T08:47:35+0800",
+    "event": "batch",
+    "method": "lstm",
+    "batch": 16384,
+    "blocks": 1,
+    "per_block": 32,
+    "median_us": 66521.05,
+    "windows_per_s": 246298
+  },
+  {
+    "time": "2026-12-15T08:47:36+0800",
+    "event": "window",
+    "reason": "stop-or-foreground",
+    "rc": -15,
+    "utilization_pct": [
+      4,
+      100,
+      100
+    ],
+    "median_pct": 100
+  }
+]

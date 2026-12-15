@@ -43,3 +43,9 @@ _compare_efficiency_source/
 *.partial
 src/stddn/data/temp_mytestscript.py
 *.zip
+
+# May be links into an external assets folder on a GPU host.
+/src/stddn/data_origin
+/src/stddn/experiments
+/src/stddn/records
+/src/stddn/dataset_built
