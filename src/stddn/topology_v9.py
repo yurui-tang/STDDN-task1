@@ -127,7 +127,8 @@ def rollout(model, data, start, mode, period, width=16, policy=None):
         )
 
     if mode in MODES:
-        transport = LocalGraph(net, cfg, p, obs, mode)
+        cls = getattr(cfg, "spatial_cls", LocalGraph)
+        transport = cls(net, cfg, p, obs, mode)
 
     if policy is not None and mode != "retain":
         raise ValueError("the feedback protocol requires the calibrated chart")
