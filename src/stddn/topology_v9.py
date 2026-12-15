@@ -5,6 +5,7 @@ No changes to the backbone or the observation stream. CUDA capture is local to a
 import math
 import torch
 from models.depth import Decoder
+from chart_v12 import MODES, LocalGraph
 from models.st_model import (
     _new_pedestrian_flags,
     _observation_flags,
@@ -62,6 +63,7 @@ def rollout(model, data, start, mode, period, width=16):
         "response",
         "zero",
         "cold",
+        *MODES,
     ):
         raise ValueError(mode)
     cfg = model.config
@@ -124,6 +126,9 @@ def rollout(model, data, start, mode, period, width=16):
             net, n, p, mode, cfg.proxy
         )
 
+    if mode in MODES:
+        transport = LocalGraph(net, cfg, p, obs, mode)
+
     def encode(rebuild):
         if mode == "candidates":
             if rebuild:
@@ -158,6 +163,8 @@ def rollout(model, data, start, mode, period, width=16):
         decoder.refresh(rep[-1])
         if mode == "response":
             transport.anchor(rep, history, v, a)
+        elif mode in MODES:
+            transport.anchor(rep, history, p, v, a)
         elif transport:
             transport.anchor(rep, history)
             if mode == "cold":
@@ -169,6 +176,8 @@ def rollout(model, data, start, mode, period, width=16):
     def step(rebuild):
         if rebuild or (mode != "features" and not transport):
             encode(rebuild)
+        elif mode in MODES:
+            decoder.refresh(transport.current(history, p, v, a))
         elif transport:
             decoder.refresh(transport.current(history, v, a, time, decoder.static))
         read = cursor.clamp_max(end - 1)
@@ -241,7 +250,7 @@ def rollout(model, data, start, mode, period, width=16):
         history_calls=end - start if mode == "oracleh" else calls,
         proxy_calls=(
             end - start
-            if mode in ("joint", "temporal", "response", "zero", "cold")
+            if mode in ("joint", "temporal", "response", "zero", "cold", *MODES)
             else end - start - calls
             if mode == "direct"
             else 0
@@ -251,6 +260,9 @@ def rollout(model, data, start, mode, period, width=16):
         else calls,
         edge_calls=calls,
         neighbor_updates=age,
+        moment_calls=(end - start - (calls if mode == "plain" else 0))
+        if mode in MODES
+        else 0,
     )
     return (
         RawData(

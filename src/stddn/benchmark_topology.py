@@ -9,6 +9,7 @@ from benchmark_depth_v5 import fresh_batch, RISK
 from benchmark_state_v7 import score, digest, verify_injected
 from interventions_v8 import load_clip
 from topology_v9 import rollout
+from chart_v12 import MODES, compile_tables
 from models.st_model import _observation_flags, _new_pedestrian_flags
 
 
@@ -35,6 +36,7 @@ def execute(trainer, scene, start, m, p):
             "response",
             "zero",
             "cold",
+            *MODES,
         )
         and "_" in m
     ):
@@ -86,6 +88,16 @@ def bench(args, trainer, scene, start, clip):
     meta["weights"] = sha(weights)
     for name in ["message_v10.py", "transport_v8.py", "response_v11.py"]:
         meta["source"][name] = sha(name)
+    if any(m.split("_")[0] in MODES for m in args.methods):
+        for file in ["chart_v12.py", "chart_kernel.py"]:
+            meta["source"][file] = sha(file)
+        torch.cuda.synchronize()
+        begun = time.perf_counter()
+        cfg.charts = compile_tables(trainer.model.pre_model, cfg)
+        torch.cuda.synchronize()
+        meta["table_seconds"] = time.perf_counter() - begun
+        meta["table_bytes"] = sum(4 * c[0].numel() for c in cfg.charts)
+        meta["obstacles"] = data.obstacles.shape[1]
     refs = {}
     samples = []
     paths = {}
@@ -129,6 +141,7 @@ def bench(args, trainer, scene, start, clip):
                     work={
                         k: stats[k]
                         for k in (
+                            "moment_calls",
                             "history_calls",
                             "edge_calls",
                             "receiver_calls",
