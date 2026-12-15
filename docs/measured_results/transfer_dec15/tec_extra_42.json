@@ -1,0 +1,723 @@
+{
+  "seed": 42,
+  "weights": "d0eab77b3a5963600cf999caa89f4296b37b17e607c434c446466923502be21c",
+  "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+  "device": "cpu",
+  "arch": "x86_64",
+  "threads": 1,
+  "steps": 100,
+  "collisions": true,
+  "source": "c2a169896700575f5807b82bbf5da0319024d12c2446f948d410797163f8bc42",
+  "upstream": "454cc90fedf2130e84fe8f1caf204c618067a70b",
+  "runs": [
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "36208aadad9ab1af93c1cc20215b93c0fd12c81391b14ee2fd86e68a4de52a43",
+      "frame": 250,
+      "n": 27,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 2096,
+      "common": 1231,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.5102019952610135,
+          "refresh": 25,
+          "shift": 0.15560606122016907,
+          "common_shift": 0.24032548069953918,
+          "mae": 2.4194114208221436,
+          "valid": 1270,
+          "mask_diff": 39
+        },
+        "block_12": {
+          "seconds": 0.4592563034966588,
+          "refresh": 9,
+          "shift": 3.791029691696167,
+          "common_shift": 4.944450378417969,
+          "mae": 2.5015501976013184,
+          "valid": 2549,
+          "mask_diff": 1312
+        },
+        "split_12": {
+          "seconds": 0.4239861536771059,
+          "refresh": 9,
+          "shift": 0.21323415637016296,
+          "common_shift": 0.2917165756225586,
+          "mae": 2.507962942123413,
+          "valid": 1288,
+          "mask_diff": 59
+        },
+        "live_1": {
+          "seconds": 0.7750963633880019,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.4986162185668945,
+          "valid": 1237,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5927254538983107,
+          "refresh": 25,
+          "shift": 2.951673984527588,
+          "common_shift": 4.026355266571045,
+          "mae": 2.0129921436309814,
+          "valid": 2330,
+          "mask_diff": 1093
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "36208aadad9ab1af93c1cc20215b93c0fd12c81391b14ee2fd86e68a4de52a43",
+      "frame": 400,
+      "n": 30,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 2501,
+      "common": 1556,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.8788677444681525,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.314429521560669,
+          "valid": 1575,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5600111298263073,
+          "refresh": 25,
+          "shift": 2.9022603034973145,
+          "common_shift": 4.064060211181641,
+          "mae": 2.12054443359375,
+          "valid": 2342,
+          "mask_diff": 769
+        },
+        "split_4": {
+          "seconds": 0.5102137411013246,
+          "refresh": 25,
+          "shift": 0.07720921188592911,
+          "common_shift": 0.09263713657855988,
+          "mae": 2.3163044452667236,
+          "valid": 1576,
+          "mask_diff": 17
+        },
+        "block_12": {
+          "seconds": 0.45837431494146585,
+          "refresh": 9,
+          "shift": 3.637446880340576,
+          "common_shift": 4.526110649108887,
+          "mae": 2.5290896892547607,
+          "valid": 2667,
+          "mask_diff": 1092
+        },
+        "split_12": {
+          "seconds": 0.4376754742115736,
+          "refresh": 9,
+          "shift": 0.192610964179039,
+          "common_shift": 0.2869405448436737,
+          "mae": 2.268996000289917,
+          "valid": 1600,
+          "mask_diff": 51
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "25fdd8b0fbd011928f15e48ee0042ea3bcd3e32764bc5b520fc18b891d631d4a",
+      "frame": 250,
+      "n": 21,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 1478,
+      "common": 1166,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.45670157205313444,
+          "refresh": 25,
+          "shift": 0.2090183049440384,
+          "common_shift": 0.3126618564128876,
+          "mae": 2.2299439907073975,
+          "valid": 1184,
+          "mask_diff": 31
+        },
+        "block_12": {
+          "seconds": 0.3950980920344591,
+          "refresh": 9,
+          "shift": 4.270123481750488,
+          "common_shift": 5.089905738830566,
+          "mae": 3.5866124629974365,
+          "valid": 1769,
+          "mask_diff": 580
+        },
+        "split_12": {
+          "seconds": 0.39937955141067505,
+          "refresh": 9,
+          "shift": 0.3240791857242584,
+          "common_shift": 0.47545161843299866,
+          "mae": 2.1455166339874268,
+          "valid": 1219,
+          "mask_diff": 66
+        },
+        "live_1": {
+          "seconds": 0.7381783528253436,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.2582082748413086,
+          "valid": 1189,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.4652003012597561,
+          "refresh": 25,
+          "shift": 3.104917287826538,
+          "common_shift": 4.033188819885254,
+          "mae": 2.2625553607940674,
+          "valid": 1533,
+          "mask_diff": 344
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "25fdd8b0fbd011928f15e48ee0042ea3bcd3e32764bc5b520fc18b891d631d4a",
+      "frame": 400,
+      "n": 24,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 1609,
+      "common": 1259,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.7752764960750937,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.3621020317077637,
+          "valid": 1279,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5261652562767267,
+          "refresh": 25,
+          "shift": 2.7666258811950684,
+          "common_shift": 3.578019142150879,
+          "mae": 2.2128524780273438,
+          "valid": 1982,
+          "mask_diff": 709
+        },
+        "split_4": {
+          "seconds": 0.4780077897012234,
+          "refresh": 25,
+          "shift": 0.20484068989753723,
+          "common_shift": 0.32123300433158875,
+          "mae": 2.273620843887329,
+          "valid": 1311,
+          "mask_diff": 48
+        },
+        "block_12": {
+          "seconds": 0.43617789912968874,
+          "refresh": 9,
+          "shift": 4.317320346832275,
+          "common_shift": 5.035573482513428,
+          "mae": 3.4155097007751465,
+          "valid": 2103,
+          "mask_diff": 824
+        },
+        "split_12": {
+          "seconds": 0.41715526301413774,
+          "refresh": 9,
+          "shift": 0.4206353724002838,
+          "common_shift": 0.7160214185714722,
+          "mae": 2.307293176651001,
+          "valid": 1320,
+          "mask_diff": 81
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "1f90b1a8a37febab023bdc5ad612e62868d292ceb2460fa976857566606159c5",
+      "frame": 250,
+      "n": 23,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 1714,
+      "common": 1130,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.45849050860852003,
+          "refresh": 25,
+          "shift": 0.07206109911203384,
+          "common_shift": 0.1088571548461914,
+          "mae": 2.4841411113739014,
+          "valid": 1146,
+          "mask_diff": 10
+        },
+        "block_12": {
+          "seconds": 0.43637078162282705,
+          "refresh": 9,
+          "shift": 3.695068359375,
+          "common_shift": 4.258727550506592,
+          "mae": 2.3568003177642822,
+          "valid": 1945,
+          "mask_diff": 797
+        },
+        "split_12": {
+          "seconds": 0.4050869382917881,
+          "refresh": 9,
+          "shift": 0.27766093611717224,
+          "common_shift": 0.459258109331131,
+          "mae": 2.352114677429199,
+          "valid": 1159,
+          "mask_diff": 41
+        },
+        "live_1": {
+          "seconds": 0.7377436393871903,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.4722049236297607,
+          "valid": 1148,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.4956076657399535,
+          "refresh": 25,
+          "shift": 2.7142832279205322,
+          "common_shift": 3.526013135910034,
+          "mae": 1.8843553066253662,
+          "valid": 1676,
+          "mask_diff": 536
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "1f90b1a8a37febab023bdc5ad612e62868d292ceb2460fa976857566606159c5",
+      "frame": 400,
+      "n": 11,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 839,
+      "common": 441,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.5027080485597253,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.7038893699645996,
+          "valid": 445,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.4061339581385255,
+          "refresh": 25,
+          "shift": 2.546062469482422,
+          "common_shift": 3.283430576324463,
+          "mae": 1.9534372091293335,
+          "valid": 930,
+          "mask_diff": 485
+        },
+        "split_4": {
+          "seconds": 0.37517912313342094,
+          "refresh": 25,
+          "shift": 0.1010950580239296,
+          "common_shift": 0.12596838176250458,
+          "mae": 2.689330816268921,
+          "valid": 445,
+          "mask_diff": 4
+        },
+        "block_12": {
+          "seconds": 0.34593645110726357,
+          "refresh": 9,
+          "shift": 3.498255729675293,
+          "common_shift": 4.185242176055908,
+          "mae": 2.191329002380371,
+          "valid": 1002,
+          "mask_diff": 557
+        },
+        "split_12": {
+          "seconds": 0.3494882173836231,
+          "refresh": 9,
+          "shift": 0.2675667405128479,
+          "common_shift": 0.47333237528800964,
+          "mae": 2.561511993408203,
+          "valid": 467,
+          "mask_diff": 26
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "b3e970e7fd6aaf21587f528a45331991162167a199fecd54231f2b54f28368c8",
+      "frame": 250,
+      "n": 26,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 2112,
+      "common": 1665,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.5503683472052217,
+          "refresh": 25,
+          "shift": 0.5468848943710327,
+          "common_shift": 0.6588207483291626,
+          "mae": 2.0897061824798584,
+          "valid": 1728,
+          "mask_diff": 54
+        },
+        "block_12": {
+          "seconds": 0.44653292186558247,
+          "refresh": 9,
+          "shift": 5.060671806335449,
+          "common_shift": 5.381129264831543,
+          "mae": 3.9312705993652344,
+          "valid": 2428,
+          "mask_diff": 736
+        },
+        "split_12": {
+          "seconds": 0.45794651098549366,
+          "refresh": 9,
+          "shift": 0.442983478307724,
+          "common_shift": 0.5161214470863342,
+          "mae": 1.962876796722412,
+          "valid": 1775,
+          "mask_diff": 131
+        },
+        "live_1": {
+          "seconds": 0.8907052241265774,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.113372564315796,
+          "valid": 1692,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5586542012169957,
+          "refresh": 25,
+          "shift": 3.9853413105010986,
+          "common_shift": 4.385948181152344,
+          "mae": 2.7544543743133545,
+          "valid": 2320,
+          "mask_diff": 628
+        }
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "input_sha": "b3e970e7fd6aaf21587f528a45331991162167a199fecd54231f2b54f28368c8",
+      "frame": 400,
+      "n": 13,
+      "dataset": "GC",
+      "dt": 0.08,
+      "labels": 885,
+      "common": 629,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.5661677522584796,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.0071282386779785,
+          "valid": 661,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.4094540309160948,
+          "refresh": 25,
+          "shift": 2.2357678413391113,
+          "common_shift": 2.3101165294647217,
+          "mae": 1.766605257987976,
+          "valid": 994,
+          "mask_diff": 333
+        },
+        "split_4": {
+          "seconds": 0.39693544525653124,
+          "refresh": 25,
+          "shift": 0.18053875863552094,
+          "common_shift": 0.2687488794326782,
+          "mae": 2.0932531356811523,
+          "valid": 648,
+          "mask_diff": 39
+        },
+        "block_12": {
+          "seconds": 0.3532850258052349,
+          "refresh": 9,
+          "shift": 4.07712459564209,
+          "common_shift": 3.9953365325927734,
+          "mae": 3.083709955215454,
+          "valid": 1151,
+          "mask_diff": 490
+        },
+        "split_12": {
+          "seconds": 0.36727321054786444,
+          "refresh": 9,
+          "shift": 0.16545873880386353,
+          "common_shift": 0.27901771664619446,
+          "mae": 2.064249038696289,
+          "valid": 648,
+          "mask_diff": 27
+        }
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "input_sha": "151bcdf8bbf97471dadc8cb09eabbd2bec7b9938ba648b27269f7632ca93a3b2",
+      "frame": 250,
+      "n": 42,
+      "dataset": "UCY",
+      "dt": 0.08,
+      "labels": 3463,
+      "common": 2403,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.6462614610791206,
+          "refresh": 25,
+          "shift": 0.36744582653045654,
+          "common_shift": 0.4868168234825134,
+          "mae": 3.0474491119384766,
+          "valid": 2499,
+          "mask_diff": 83
+        },
+        "block_12": {
+          "seconds": 0.5564899872988462,
+          "refresh": 9,
+          "shift": 4.763883113861084,
+          "common_shift": 5.179426670074463,
+          "mae": 3.177055835723877,
+          "valid": 3723,
+          "mask_diff": 1295
+        },
+        "split_12": {
+          "seconds": 0.5901513285934925,
+          "refresh": 9,
+          "shift": 0.8974843621253967,
+          "common_shift": 1.1525553464889526,
+          "mae": 2.790853977203369,
+          "valid": 2640,
+          "mask_diff": 250
+        },
+        "live_1": {
+          "seconds": 1.1484251199290156,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 3.2169816493988037,
+          "valid": 2428,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.7051989752799273,
+          "refresh": 25,
+          "shift": 3.6180648803710938,
+          "common_shift": 4.271078109741211,
+          "mae": 2.3166749477386475,
+          "valid": 3570,
+          "mask_diff": 1144
+        }
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "input_sha": "151bcdf8bbf97471dadc8cb09eabbd2bec7b9938ba648b27269f7632ca93a3b2",
+      "frame": 400,
+      "n": 35,
+      "dataset": "UCY",
+      "dt": 0.08,
+      "labels": 2337,
+      "common": 1507,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.9157368391752243,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.5291402339935303,
+          "valid": 1526,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.6540298042818904,
+          "refresh": 25,
+          "shift": 2.6408934593200684,
+          "common_shift": 3.2623276710510254,
+          "mae": 1.8289780616760254,
+          "valid": 3057,
+          "mask_diff": 1531
+        },
+        "split_4": {
+          "seconds": 0.5910022743046284,
+          "refresh": 25,
+          "shift": 0.3721511662006378,
+          "common_shift": 0.44202062487602234,
+          "mae": 2.233466148376465,
+          "valid": 1666,
+          "mask_diff": 164
+        },
+        "block_12": {
+          "seconds": 0.5211659921333194,
+          "refresh": 9,
+          "shift": 3.4545063972473145,
+          "common_shift": 3.833397626876831,
+          "mae": 2.437537431716919,
+          "valid": 3230,
+          "mask_diff": 1704
+        },
+        "split_12": {
+          "seconds": 0.48721415735781193,
+          "refresh": 9,
+          "shift": 0.3288145959377289,
+          "common_shift": 0.5629693865776062,
+          "mae": 2.367265224456787,
+          "valid": 1623,
+          "mask_diff": 127
+        }
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "input_sha": "d73ef5bc567edd20dfff6cf6e5321d802884148914bca1380c5e4441681804c1",
+      "frame": 250,
+      "n": 31,
+      "dataset": "UCY",
+      "dt": 0.08,
+      "labels": 2495,
+      "common": 1356,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "split_4": {
+          "seconds": 0.5458691082894802,
+          "refresh": 25,
+          "shift": 0.39968404173851013,
+          "common_shift": 0.45668646693229675,
+          "mae": 3.0095455646514893,
+          "valid": 1511,
+          "mask_diff": 159
+        },
+        "block_12": {
+          "seconds": 0.49620796646922827,
+          "refresh": 9,
+          "shift": 4.074735164642334,
+          "common_shift": 4.1932454109191895,
+          "mae": 2.429813861846924,
+          "valid": 2976,
+          "mask_diff": 1602
+        },
+        "split_12": {
+          "seconds": 0.5124100288376212,
+          "refresh": 9,
+          "shift": 0.5780968070030212,
+          "common_shift": 0.6918620467185974,
+          "mae": 2.9029462337493896,
+          "valid": 1690,
+          "mask_diff": 336
+        },
+        "live_1": {
+          "seconds": 0.8274043072015047,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 3.2464044094085693,
+          "valid": 1374,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5974060045555234,
+          "refresh": 25,
+          "shift": 2.8583691120147705,
+          "common_shift": 3.2776451110839844,
+          "mae": 2.0175492763519287,
+          "valid": 2726,
+          "mask_diff": 1352
+        }
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "input_sha": "d73ef5bc567edd20dfff6cf6e5321d802884148914bca1380c5e4441681804c1",
+      "frame": 400,
+      "n": 30,
+      "dataset": "UCY",
+      "dt": 0.08,
+      "labels": 2209,
+      "common": 1064,
+      "paired": true,
+      "current_exact": true,
+      "samples": {
+        "live_1": {
+          "seconds": 0.7713159406557679,
+          "refresh": 100,
+          "shift": 0.0,
+          "common_shift": 0.0,
+          "mae": 2.4535908699035645,
+          "valid": 1111,
+          "mask_diff": 0
+        },
+        "block_4": {
+          "seconds": 0.5538623183965683,
+          "refresh": 25,
+          "shift": 2.198042869567871,
+          "common_shift": 2.834834575653076,
+          "mae": 1.900659441947937,
+          "valid": 2054,
+          "mask_diff": 943
+        },
+        "split_4": {
+          "seconds": 0.5662788283079863,
+          "refresh": 25,
+          "shift": 0.6340612173080444,
+          "common_shift": 0.9018732309341431,
+          "mae": 2.1740047931671143,
+          "valid": 1276,
+          "mask_diff": 203
+        },
+        "block_12": {
+          "seconds": 0.4755280837416649,
+          "refresh": 9,
+          "shift": 3.0321643352508545,
+          "common_shift": 3.527883768081665,
+          "mae": 2.1527628898620605,
+          "valid": 2410,
+          "mask_diff": 1299
+        },
+        "split_12": {
+          "seconds": 0.48882809467613697,
+          "refresh": 9,
+          "shift": 0.6258562207221985,
+          "common_shift": 1.0192475318908691,
+          "mae": 2.3802969455718994,
+          "valid": 1232,
+          "mask_diff": 213
+        }
+      }
+    }
+  ],
+  "extra": true
+}

@@ -2,6 +2,8 @@
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
+[2026-12-15 创新复评、TEC-RL 跨架构实测与换机恢复](docs/TRANSFER_DEC15.md) · [独立核验](scripts/verify_tecrl.py)
+
 ## V10–V11 | 跨帧图消息复用与个体运动响应
 
 [论文准备报告](docs/TASK1_V10.md) · [方法与伪代码](docs/METHOD_V10.md) · [实验附表](docs/TABLES_V10.md) · [相关工作](docs/RELATED_WORK.md) · [复现与审计](docs/REPRODUCE_V10.md)
