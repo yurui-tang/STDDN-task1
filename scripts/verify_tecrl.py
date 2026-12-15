@@ -99,8 +99,53 @@ def audit(extra):
     return {k[0] for k in scenes}
 
 
+def audit_removal():
+    script = root / "src/transfer/tecrl_remove.py"
+    digest = hashlib.sha256(script.read_bytes()).hexdigest()
+    rows = []
+    for seed in (42, 43, 44):
+        record = json.loads((folder / f"removed_{seed}.json").read_bytes())
+        protocol = json.loads((folder / f"tec_extra_{seed}.json").read_bytes())
+        assert (
+            record["seed"] == seed
+            and record["rng_checked"]
+            and record["source"] == digest
+        )
+        assert (
+            record["weights"] == protocol["weights"]
+            and record["pilot"] == protocol["source"]
+        )
+        expected = {
+            (row["file"], row["frame"], p): row["samples"][f"split_{p}"]
+            for row in protocol["runs"]
+            for p in [4, 12]
+        }
+        for row in record["rows"]:
+            source = expected.pop((row["file"], row["frame"], row["period"]))
+            assert row["common"] > 0
+            for metric in ("shift", "mae"):
+                assert row["kept"][metric] == source[metric]
+            rows.append(row)
+        assert not expected
+    for p in [4, 12]:
+        subset = [row for row in rows if row["period"] == p]
+        assert len(subset) == 36
+        for metric in ["shift", "common_shift", "mae"]:
+            print(
+                "remove",
+                p,
+                metric,
+                *(
+                    round(statistics.mean(r[m][metric] for r in subset), 5)
+                    for m in ["kept", "removed"]
+                ),
+                sum(r["kept"][metric] < r["removed"][metric] for r in subset),
+            )
+
+
 if __name__ == "__main__":
     first = audit(False)
     second = audit(True)
     assert first.isdisjoint(second)
+    audit_removal()
     print("PASS")

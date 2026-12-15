@@ -1,0 +1,393 @@
+{
+  "seed": 42,
+  "pilot": "c2a169896700575f5807b82bbf5da0319024d12c2446f948d410797163f8bc42",
+  "source": "8ded11fc66c1ca8a09dd21cdc373ae42db58617d521a01b5176ac90d0d8ef560",
+  "rng_checked": true,
+  "weights": "d0eab77b3a5963600cf999caa89f4296b37b17e607c434c446466923502be21c",
+  "rows": [
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 1214,
+      "kept": {
+        "shift": 0.15560606122016907,
+        "common_shift": 0.2400912195444107,
+        "mae": 2.4194114208221436
+      },
+      "removed": {
+        "shift": 0.47714653611183167,
+        "common_shift": 0.9147862792015076,
+        "mae": 2.0555191040039062
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 1205,
+      "kept": {
+        "shift": 0.21323415637016296,
+        "common_shift": 0.2904830574989319,
+        "mae": 2.507962942123413
+      },
+      "removed": {
+        "shift": 0.8653466105461121,
+        "common_shift": 1.246173620223999,
+        "mae": 1.8334202766418457
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 1545,
+      "kept": {
+        "shift": 0.07720921188592911,
+        "common_shift": 0.09267555177211761,
+        "mae": 2.3163044452667236
+      },
+      "removed": {
+        "shift": 0.37409520149230957,
+        "common_shift": 0.6386330127716064,
+        "mae": 2.031966209411621
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time760-820_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 1534,
+      "kept": {
+        "shift": 0.192610964179039,
+        "common_shift": 0.2871966063976288,
+        "mae": 2.268996000289917
+      },
+      "removed": {
+        "shift": 0.4472182095050812,
+        "common_shift": 0.7665885090827942,
+        "mae": 1.9749637842178345
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 1159,
+      "kept": {
+        "shift": 0.2090183049440384,
+        "common_shift": 0.31891492009162903,
+        "mae": 2.2299439907073975
+      },
+      "removed": {
+        "shift": 0.46318355202674866,
+        "common_shift": 0.7499083876609802,
+        "mae": 1.8829702138900757
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 1155,
+      "kept": {
+        "shift": 0.3240791857242584,
+        "common_shift": 0.48019734025001526,
+        "mae": 2.1455166339874268
+      },
+      "removed": {
+        "shift": 0.6522538661956787,
+        "common_shift": 1.0386927127838135,
+        "mae": 1.6895277500152588
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 1219,
+      "kept": {
+        "shift": 0.20484068989753723,
+        "common_shift": 0.3126552104949951,
+        "mae": 2.273620843887329
+      },
+      "removed": {
+        "shift": 0.4052938222885132,
+        "common_shift": 0.7027716040611267,
+        "mae": 2.1366870403289795
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1000-1060_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 1211,
+      "kept": {
+        "shift": 0.4206353724002838,
+        "common_shift": 0.7129341959953308,
+        "mae": 2.307293176651001
+      },
+      "removed": {
+        "shift": 0.9054903388023376,
+        "common_shift": 1.4338674545288086,
+        "mae": 2.2900326251983643
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 1112,
+      "kept": {
+        "shift": 0.07206109911203384,
+        "common_shift": 0.10987363010644913,
+        "mae": 2.4841411113739014
+      },
+      "removed": {
+        "shift": 0.3636271059513092,
+        "common_shift": 0.6404188871383667,
+        "mae": 2.169424057006836
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 1108,
+      "kept": {
+        "shift": 0.27766093611717224,
+        "common_shift": 0.45948779582977295,
+        "mae": 2.352114677429199
+      },
+      "removed": {
+        "shift": 0.508808434009552,
+        "common_shift": 0.9141493439674377,
+        "mae": 2.0597004890441895
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 430,
+      "kept": {
+        "shift": 0.1010950580239296,
+        "common_shift": 0.12668895721435547,
+        "mae": 2.689330816268921
+      },
+      "removed": {
+        "shift": 0.29774391651153564,
+        "common_shift": 0.6133185029029846,
+        "mae": 2.5290703773498535
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1100-1160_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 429,
+      "kept": {
+        "shift": 0.2675667405128479,
+        "common_shift": 0.4686262011528015,
+        "mae": 2.561511993408203
+      },
+      "removed": {
+        "shift": 0.3598417341709137,
+        "common_shift": 0.7419337034225464,
+        "mae": 2.4823174476623535
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 1647,
+      "kept": {
+        "shift": 0.5468848943710327,
+        "common_shift": 0.6674924492835999,
+        "mae": 2.0897061824798584
+      },
+      "removed": {
+        "shift": 0.6996495127677917,
+        "common_shift": 0.9780277609825134,
+        "mae": 1.7293275594711304
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 1639,
+      "kept": {
+        "shift": 0.442983478307724,
+        "common_shift": 0.518526554107666,
+        "mae": 1.962876796722412
+      },
+      "removed": {
+        "shift": 1.0263700485229492,
+        "common_shift": 1.3562885522842407,
+        "mae": 1.7078089714050293
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 626,
+      "kept": {
+        "shift": 0.18053875863552094,
+        "common_shift": 0.2735142707824707,
+        "mae": 2.0932531356811523
+      },
+      "removed": {
+        "shift": 0.5478347539901733,
+        "common_shift": 0.6149635910987854,
+        "mae": 1.8737815618515015
+      }
+    },
+    {
+      "file": "GC_Dataset_ped1-12685_time1280-1340_interp9_xrange5-25_yrange15-35.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 632,
+      "kept": {
+        "shift": 0.16545873880386353,
+        "common_shift": 0.2950644791126251,
+        "mae": 2.064249038696289
+      },
+      "removed": {
+        "shift": 0.6194277405738831,
+        "common_shift": 0.7099317312240601,
+        "mae": 1.695958137512207
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 2373,
+      "kept": {
+        "shift": 0.36744582653045654,
+        "common_shift": 0.4912857711315155,
+        "mae": 3.0474491119384766
+      },
+      "removed": {
+        "shift": 0.6840468645095825,
+        "common_shift": 0.9243602156639099,
+        "mae": 2.8911285400390625
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 2377,
+      "kept": {
+        "shift": 0.8974843621253967,
+        "common_shift": 1.1601604223251343,
+        "mae": 2.790853977203369
+      },
+      "removed": {
+        "shift": 1.0526666641235352,
+        "common_shift": 1.313378930091858,
+        "mae": 2.8268203735351562
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 1490,
+      "kept": {
+        "shift": 0.3721511662006378,
+        "common_shift": 0.4464159309864044,
+        "mae": 2.233466148376465
+      },
+      "removed": {
+        "shift": 0.48149818181991577,
+        "common_shift": 0.636817455291748,
+        "mae": 2.1758761405944824
+      }
+    },
+    {
+      "file": "UCY_Dataset_time54-108_timeunit0.08.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 1485,
+      "kept": {
+        "shift": 0.3288145959377289,
+        "common_shift": 0.5665777921676636,
+        "mae": 2.367265224456787
+      },
+      "removed": {
+        "shift": 0.5506176352500916,
+        "common_shift": 0.7834771275520325,
+        "mae": 2.1412594318389893
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "frame": 250,
+      "period": 4,
+      "common": 1335,
+      "kept": {
+        "shift": 0.39968404173851013,
+        "common_shift": 0.45583680272102356,
+        "mae": 3.0095455646514893
+      },
+      "removed": {
+        "shift": 0.6525927186012268,
+        "common_shift": 1.0373139381408691,
+        "mae": 3.1617445945739746
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "frame": 250,
+      "period": 12,
+      "common": 1333,
+      "kept": {
+        "shift": 0.5780968070030212,
+        "common_shift": 0.6795886158943176,
+        "mae": 2.9029462337493896
+      },
+      "removed": {
+        "shift": 0.7911960482597351,
+        "common_shift": 1.1841100454330444,
+        "mae": 3.0412545204162598
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "frame": 400,
+      "period": 4,
+      "common": 1074,
+      "kept": {
+        "shift": 0.6340612173080444,
+        "common_shift": 0.9498738050460815,
+        "mae": 2.1740047931671143
+      },
+      "removed": {
+        "shift": 1.186640739440918,
+        "common_shift": 1.6256259679794312,
+        "mae": 2.0490550994873047
+      }
+    },
+    {
+      "file": "UCY_Dataset_time108-162_timeunit0.08.npy",
+      "frame": 400,
+      "period": 12,
+      "common": 1047,
+      "kept": {
+        "shift": 0.6258562207221985,
+        "common_shift": 1.0336028337478638,
+        "mae": 2.3802969455718994
+      },
+      "removed": {
+        "shift": 1.329632043838501,
+        "common_shift": 1.7955169677734375,
+        "mae": 2.107569932937622
+      }
+    }
+  ]
+}
