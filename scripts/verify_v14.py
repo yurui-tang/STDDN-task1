@@ -23,6 +23,9 @@ PHASES = dict(
     free=(4, 5),
     isolated=(4, 1),
     secant=(4, 1),
+    free_extra=(10, 1),
+    free_zara=(8, 1),
+    free_entry=(4, 1),
 )
 NAMES = ("gc", "eth", "hotel", "ucy")
 
@@ -45,6 +48,9 @@ def source(commit, name):
         )
     else:
         raw = path.read_bytes().replace(b"\r\n", b"\n")
+    # The second runner used a Git archive produced on Windows (config files only).
+    if name.startswith("configs/") and commit == "f28093d":
+        raw = raw.replace(b"\n", b"\r\n")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -53,7 +59,11 @@ def validate(obj, phase, known):
     a = m["settings"]
     d = a["dataset"]
     clip = m["clip"]
-    commit = "f28093d" if phase in ("free", "isolated", "secant") else "6d8f9da"
+    commit = (
+        "f28093d"
+        if phase.startswith("free") or phase in ("isolated", "secant")
+        else "6d8f9da"
+    )
     for name, cert in m["source"].items():
         assert source(commit, name) == cert, (name, phase, source(commit, name), cert)
     assert (
@@ -62,12 +72,12 @@ def validate(obj, phase, known):
         and m["gpu"] == "NVIDIA GeForce RTX 3090"
     )
     assert a["exact"] == (phase in ("space", "dev", "isolated"))
-    assert a["injection"] == ("entry" if phase == "entry" else "window")
+    assert a["injection"] == ("entry" if phase.endswith("entry") else "window")
     assert a["rounds"] == (
         2
         if phase in ("main", "free")
         else 0
-        if phase in ("isolated", "dev", "secant")
+        if phase.startswith("free_") or phase in ("isolated", "dev", "secant")
         else 1
     )
     v12 = known[d]
@@ -76,6 +86,20 @@ def validate(obj, phase, known):
         assert m["student"] == v12["weights"]
     if not clip:
         assert m["digest"] == v12["digest"]
+    if phase in ("free_extra", "free_zara"):
+        original = (
+            "extra"
+            if phase == "free_extra"
+            else "zara"
+            if clip % 10000 in (20, 200)
+            else "unseen"
+        )
+        twin = json.loads((BASE / "raw" / original / f"{d}_{clip}_0.json").read_bytes())
+        assert (
+            m["digest"] == twin["meta"]["digest"]
+            and obj["metrics"]["retain_12"]["drift"]
+            == twin["metrics"]["retain_12"]["drift"]
+        )
     if phase in ("zara", "unseen"):
         old = json.loads(
             (

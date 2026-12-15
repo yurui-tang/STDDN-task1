@@ -1,8 +1,11 @@
 """V14 ablations and end-to-end timing. Reuse the V12 scorer and original rollout."""
 
 from pathlib import Path
-import argparse, json, time
-import torch, triton
+import argparse
+import json
+import time
+import torch
+import triton
 from benchmark_clock_v6 import load, setup, metadata, sha
 from benchmark_depth_v5 import fresh_batch
 from benchmark_state_v7 import digest, score, verify_injected
@@ -70,6 +73,15 @@ def run(args, tr, scene, start, clip):
     meta["poly_s"] = time.perf_counter() - t
     meta["poly_bytes"] = tab.nbytes
     names = args.methods
+    calibrated = {}
+    if any(k.split("_")[0] in ("fit", "meanfit", "linearfit", "hybrid") for k in names):
+        from fit_v14 import calibrate
+
+        for f in ["fit_v14.py", "check_v14.py", "test_poly_v14.py", "check_chart.py"]:
+            meta["source"][f] = sha(f)
+        if not hasattr(tr, "v14_tables"):
+            tr.v14_tables = calibrate(net, cfg, tab)
+        calibrated, meta["calibration"] = tr.v14_tables
     assert "live" in names and len(set(names)) == len(names)
     refs, paths, samples = {}, {}, []
     for r in range(-1, args.rounds):
@@ -99,6 +111,11 @@ def run(args, tr, scene, start, clip):
                     center,
                     key,
                 )
+                cfg.spatial_cls = FreeGraph
+                cfg.direct_lstm = args.exact
+                method = "retain_" + name.split("_")[1]
+            if key in calibrated:
+                cfg.poly = (calibrated[key], center, key)
                 cfg.spatial_cls = FreeGraph
                 cfg.direct_lstm = args.exact
                 method = "retain_" + name.split("_")[1]
@@ -135,7 +152,7 @@ def run(args, tr, scene, start, clip):
                     seconds=seconds,
                     calls=st["model_calls"],
                     history=len(path)
-                    if args.exact == False
+                    if not args.exact
                     else scene.position.shape[0] - start,
                 )
             )

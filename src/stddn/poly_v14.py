@@ -27,17 +27,19 @@ def expanded(g, k, own, z):
     def update(layer, h, msg):
         return h + layer.f_h(torch.cat((h, msg), -1))
 
-    l, r = g.gnn
+    first, last = g.gnn
     h = embed(own)
     u = embed(z[..., 1:3])
     center = embed(torch.ones_like(z[..., 1:3]) * z.new_tensor([1.2, 0.4]))
-    m = message(l, h.unsqueeze(-2).expand_as(u), u, z[..., 0:1])
-    h = update(l, h, k * m.mean(-2))
+    m = message(first, h.unsqueeze(-2).expand_as(u), u, z[..., 0:1])
+    h = update(first, h, k * m.mean(-2))
     u = update(
-        l, u, z[..., 4:5] * message(l, u, center, torch.full_like(z[..., 0:1], 2.0))
+        first,
+        u,
+        z[..., 4:5] * message(first, u, center, torch.full_like(z[..., 0:1], 2.0)),
     )
-    m = message(r, h.unsqueeze(-2).expand_as(u), u, z[..., 3:4])
-    return update(r, h, k * m.mean(-2))
+    m = message(last, h.unsqueeze(-2).expand_as(u), u, z[..., 3:4])
+    return update(last, h, k * m.mean(-2))
 
 
 @torch.no_grad()
