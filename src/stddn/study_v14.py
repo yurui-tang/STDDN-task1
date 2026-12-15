@@ -52,9 +52,7 @@ def run(args, tr, scene, start, clip):
         "interventions_v8",
     ):
         meta["source"][name + ".py"] = sha(name + ".py")
-    if args.exact:
-        cfg.proxy = ExactHistory(net)
-    else:
+    if not args.exact:
         weights = f"records/{args.dataset}_830.pt"
         cfg.proxy = restore(weights)
         meta["student"] = sha(weights)
@@ -90,14 +88,21 @@ def run(args, tr, scene, start, clip):
                 cfg.poly = (restrict(tab, key), center, key)
                 cfg.spatial_cls = Polynomial
                 method = "retain_" + name.split("_")[1]
-            traj, st, seconds, arrays = execute(tr, scene, start, method, 12)
+            hook = (
+                args.exact and method != "live" and not method.startswith("features_")
+            )
+            if hook:
+                cfg.proxy = ExactHistory(net)
+            try:
+                traj, st, seconds, arrays = execute(tr, scene, start, method, 12)
+            finally:
+                if hook:
+                    cfg.proxy.close()
             verify_injected(scene, arrays, inj)
             path = st.get(
                 "neighbor_updates",
                 st.get("spatial_frames", st.get("refresh_frames", [])),
             )
-            if args.exact:
-                cfg.proxy.ready = None
             if name in refs:
                 assert path == paths[name]
                 for a, b in zip(refs[name], (traj.position, traj.mask_p)):
@@ -108,8 +113,6 @@ def run(args, tr, scene, start, clip):
             samples.append(
                 dict(method=name, round=r, seconds=seconds, calls=st["model_calls"])
             )
-    if args.exact:
-        cfg.proxy.close()
     refs["full"] = refs["live"]
     vals = score(scene, start, refs)
     near_metrics(scene, start, refs, vals)

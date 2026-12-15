@@ -53,7 +53,10 @@ def compile_poly(g, kmax, center=CENTER, eps=0.001):
     z = torch.stack([x[:, 2:] + u[:, 7:], x[:, 2:] - u[:, 7:]], 1)
     k = torch.arange(kmax + 1, dtype=c.dtype)[:, None, None]
     y = expanded(
-        probe, k, x[None].expand(len(k), -1, -1), z[None].expand(len(k), -1, -1, -1)
+        probe,
+        k,
+        x[None, :, :2].expand(len(k), -1, -1),
+        z[None].expand(len(k), -1, -1, -1),
     )
     plus, minus = y[:, 1:].chunk(2, 1)
     slope = (plus[:, :7] - minus[:, :7]) / (2 * eps)
