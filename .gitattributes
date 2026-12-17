@@ -1,3 +1,4 @@
 *.sh text eol=lf
 *.py text eol=lf
 docs/measured_results/v7/*.json text eol=lf
+*.cu text eol=lf

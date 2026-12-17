@@ -1,7 +1,9 @@
 """Replay the worst common point and the first discrete transition, outside timing."""
 
 from pathlib import Path
-import sys, json, torch
+import sys
+import json
+import torch
 from benchmark_clock_v6 import load, setup
 from interventions_v8 import load_clip
 from benchmark_topology import execute
