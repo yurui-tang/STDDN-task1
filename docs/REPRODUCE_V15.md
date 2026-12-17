@@ -45,6 +45,7 @@ bash scripts/wall_v15.sh "$out/raw"
 bash scripts/scale_v15.sh "$out/raw"
 ( source src/stddn/env_task1.sh; python new_v15.py "$base/v15/new" "$out/raw/new" )
 bash scripts/bridge_v15.sh "$out/raw"
+bash scripts/fair_v15.sh "$out/raw" "$base/v12" "$base/v15/new"
 python scripts/verify_v15.py --base "$out" --traces "$out/raw" --save
 ```
 

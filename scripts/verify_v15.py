@@ -22,6 +22,8 @@ EXPECTED = dict(
     direct=20,
     new=12,
     bridge=20,
+    fair=20,
+    fair_extra=30,
 )
 
 
@@ -150,7 +152,14 @@ def summary(items):
             for f in v[0]
         }
         res[k]["peak_max"] = max(y["peak"] for y in v)
-        for base in ["free_12", "retain_12", "fused_12", "guard_12"]:
+        for base in [
+            "free_12",
+            "retain_12",
+            "fused_12",
+            "guard_12",
+            "retain_8",
+            "free_8",
+        ]:
             if base not in items[0]["metrics"]:
                 continue
             u = [y["mm"] - x["metrics"][base]["drift"] * 1e3 for x, y in zip(items, v)]
@@ -243,7 +252,7 @@ def analyze(raw, traces=None, partial=False):
     def once(name):
         return [x for x in items[name] if x["meta"]["settings"]["rep"] == 0]
 
-    for name in ["main", "wall", "direct", "bridge"]:
+    for name in ["main", "wall", "direct", "bridge", "fair"]:
         if name not in items:
             continue
         result["timing"][name] = times(items[name])
@@ -301,6 +310,37 @@ def analyze(raw, traces=None, partial=False):
             if "new" in items:
                 result["groups"]["mix34"] = summary(
                     mix + [enrich(x) for x in items["new"]]
+                )
+    if "fair" in items and "fair_extra" in items:
+        fair = once("fair") + items["fair_extra"]
+        result["groups"]["fair34"] = summary(fair)
+        result["groups"]["fair22"] = summary(
+            [r for r in fair if r["meta"]["clip"] < 30000]
+        )
+        result["groups"]["fair12"] = summary(
+            [r for r in fair if r["meta"]["clip"] >= 30000]
+        )
+        for i in [3, 4, 5]:
+            result["groups"]["recording_" + str(i)] = summary(
+                [r for r in fair if r["meta"]["clip"] // 10000 == i]
+            )
+        for m in ["both_8", "both_12", "retain_12"]:
+            assert (
+                abs(
+                    result["groups"]["fair34"][m]["mm"]
+                    - result["groups"]["mix34"][m]["mm"]
+                )
+                < 1.0e-5
+            )
+        for x in fair:
+            if "script_fair" in x["meta"]["settings"]:
+                check_source(
+                    dict(
+                        source={
+                            "fair_v15.py": x["meta"]["settings"]["script_fair"],
+                            "new_v15.py": x["meta"]["settings"]["script"],
+                        }
+                    )
                 )
     if not partial:
         assert (

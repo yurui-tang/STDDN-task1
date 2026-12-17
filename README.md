@@ -1,5 +1,8 @@
 # STDDN Task 1
 
+本轮最新结果见 [V15 研究总结](docs/TASK1_V15.md)、[方法与复现](docs/REPRODUCE_V15.md)、[相近研究](docs/PRIOR_ART_V15.md) 和 [测量记录](docs/measured_results/v15/)。
+
+
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
 
 ## V14 ｜ 邻居属性的联合响应与空间免刷新

@@ -1,0 +1,30 @@
+test_reference_degree_zero_real_network (test_chart.Charts) ... ok
+test_same_degree_turn_can_expose_new_neighbor (test_chart.Charts) ... ok
+test_value_and_gradient_at_every_degree (test_chart.Charts) ... ok
+test_approach_gate (test_clock_v6.ClockTest) ... ok
+test_budgets_and_prefixes (test_clock_v6.ClockTest) ... ok
+test_entry_is_not_observation (test_clock_v6.ClockTest) ... ok
+test_missing_goal_vs_recorded (test_clock_v6.ClockTest) ... ok
+test_expiry_and_event_window (test_depth.DepthTests) ... ok
+test_expiry_matches_full_controller (test_depth.DepthTests) ... ok
+test_last_layer (test_depth.DepthTests) ... ok
+test_one_frame (test_depth.DepthTests) ... ok
+test_constant_velocity_mean_without_state_mutation (test_interval_v7.Centering) ... ok
+test_history_preserves_differences_padding_and_features (test_interval_v7.Centering) ... ok
+test_schedules_include_first_and_last_partial_intervals (test_interval_v7.Centering) ... ok
+test_constant_and_first_derivative (test_poly_v14.PolynomialTests) ... ok
+test_only_joint_change_can_separate_swapped_pairs (test_poly_v14.PolynomialTests) ... ok
+test_permutation_and_missing_slot (test_poly_v14.PolynomialTests) ... ok
+test_second_directional_derivative_actual_k_edges (test_poly_v14.PolynomialTests) ... ok
+test_receiver_and_derivative (test_response.Check) ... ok
+test_future_events_have_no_effect_on_prefix (test_state_v7.Decisions) ... ok
+test_release_empty_and_expiry (test_state_v7.Decisions) ... ok
+test_selection_prefers_feasibility (test_state_v7.Decisions) ... ok
+test_translation_and_encounter (test_state_v7.Decisions) ... ok
+test_autograd_and_scope (test_training_reuse.TrainingTests) ... ok
+test_inplace_and_rollback (test_training_reuse.TrainingTests) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 2.027s
+
+OK
