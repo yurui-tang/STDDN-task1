@@ -1,0 +1,161 @@
+{
+  "dataset": "gc",
+  "seed": 915,
+  "pilot": false,
+  "start": 25,
+  "stop": 750,
+  "steps": 10,
+  "shape": [
+    750,
+    166,
+    2
+  ],
+  "width": 32,
+  "source": "./data_origin/GC_dataset/GC_Dataset_ped1-12685_time2344-2404_interp9_xrange5-25_yrange15-35.npy",
+  "weights": "cda7308195fd3ce1fdb63a8c96989ae77b4068a08696f048be58ca21e161c002",
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+  "cuda": "12.4",
+  "dtype": "torch.float32",
+  "checks": [
+    {
+      "frame": 25,
+      "branch": 0,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 25,
+      "branch": 0,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 4.76837158203125e-07
+    },
+    {
+      "frame": 25,
+      "branch": 1,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 25,
+      "branch": 1,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 3.5762786865234375e-07
+    },
+    {
+      "frame": 387,
+      "branch": 0,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 387,
+      "branch": 0,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 4.76837158203125e-07
+    },
+    {
+      "frame": 387,
+      "branch": 1,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 387,
+      "branch": 1,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 3.5762786865234375e-07
+    },
+    {
+      "frame": 749,
+      "branch": 0,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 749,
+      "branch": 0,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 4.76837158203125e-07
+    },
+    {
+      "frame": 749,
+      "branch": 1,
+      "method": "gather",
+      "finite": 53120,
+      "max_abs": 0.0
+    },
+    {
+      "frame": 749,
+      "branch": 1,
+      "method": "shared",
+      "finite": 53120,
+      "max_abs": 2.384185791015625e-07
+    }
+  ],
+  "files": {
+    "configs/gc.yaml": "e63a6757e935893ebe10079f394a825bd2dace048ecafd388dc1f36c1f267fdf",
+    "./data_origin/GC_dataset/GC_Dataset_ped1-12685_time2344-2404_interp9_xrange5-25_yrange15-35.npy": "637c0c98d723d23006f9dcdd7c6328a0e519844b60535c01740f03878d8b042e",
+    "models/egnn.py": "0bbc03ea06d267e14bb63da96ed6ee558d004060cd13178f47f3ed4a2cb86209",
+    "models/autoencoder.py": "e21109935148fc7004de05eba6aa0cd04a7dfc000fbcc118f0b79e04f2f3dd7f",
+    "models/diffusion.py": "62abfd7d5988705b3b38816b159b1ca3c93bafc551fbaf6fe266c81ee1be4a85",
+    "data/data.py": "1330038869293cd36d14b400f06e805bb5f29a43183c24da0539470c7b22e978",
+    "spdiff_cache.py": "0495a9ddd62fcfed4f8582bca7b802b932d8f29c0c0e36f55b5d524779682c70",
+    "single_frame.py": "262da6ea1b7dd7686c38d5437418fe38c1d3c0a8b17b795baabf936ca2aab608",
+    "probe_spdiff.py": "2c75773262ff80b6638650fa08d6431d07e461381f93a4eeb37bb02b45fcc543",
+    "rollout_spdiff.py": "d91a85519b05482e5b8a56f275c4dfb9cf7ef044f30f01d4541db1bc02f3bc78"
+  },
+  "proxy": "98bc67f389c75c2bc7e1cde8f42f47cf28217707dd58c453e374110b0f291cbc",
+  "adapter": "c5a6223bd83ad36594fd132957c8ed3ec3209dcf53c635cb1b2afc4802c96eff",
+  "period": 8,
+  "transport": "c982efa2bffc22487f36354b50343de3027e018f3b90609045c5a6c72bf68962",
+  "order": [
+    "gather",
+    "history8",
+    "dense"
+  ],
+  "runs": {
+    "gather": {
+      "seconds": 6.199932554736733,
+      "event_ms": 6199.85498046875,
+      "peak_delta": 33732096,
+      "mae_m": 1.4141004085540771,
+      "mean_m": 0.0,
+      "max_m": 0.0,
+      "mask_diff": 0,
+      "points": 18727
+    },
+    "history8": {
+      "seconds": 6.100421301089227,
+      "event_ms": 6100.3408203125,
+      "peak_delta": 33817088,
+      "mae_m": 1.4153047800064087,
+      "mean_m": 0.017685651779174805,
+      "max_m": 0.47421199083328247,
+      "mask_diff": 26,
+      "points": 18727
+    },
+    "dense": {
+      "seconds": 7.125259034335613,
+      "event_ms": 7125.17724609375,
+      "peak_delta": 33732096,
+      "mae_m": 1.4141004085540771,
+      "mean_m": 0.0,
+      "max_m": 0.0,
+      "mask_diff": 0,
+      "points": 18727
+    }
+  },
+  "lstm_calls": 91,
+  "paired": true
+}

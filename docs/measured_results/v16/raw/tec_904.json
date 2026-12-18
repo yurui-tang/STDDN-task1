@@ -1,0 +1,149 @@
+{
+  "torch": "2.3.0a0+6ddf5cf85e.nv24.04",
+  "device": "cpu",
+  "threads": 1,
+  "dtype": "torch.float32",
+  "cpu": "Intel(R) Xeon(R) Silver 4314 CPU @ 2.40GHz",
+  "seed": 904,
+  "weights": "d0eab77b3a5963600cf999caa89f4296b37b17e607c434c446466923502be21c",
+  "steps": 100,
+  "upstream": "454cc90fedf2130e84fe8f1caf204c618067a70b",
+  "files": {
+    "model/ppo.py": "3e95d5f9f7d178f4dc31ead6542a6bf5ef50d84aeb19e1d484ce9e5ec5ee0d4d",
+    "model/general.py": "2032048a24ba5eeaef85796ea2389d2560528c4fa8d3300343052c4d68f1da8f",
+    "environment/pedsim.py": "b67039e9b39452b29b547e0c1ba9beafa3c0cc2ff15f420c09c76056e3a069f5",
+    "utils/utils.py": "7bf421281af8e1e57381516c167d9d0396f88b20c39f891717f0110f7427bc25",
+    "tecrl_pilot.py": "2872ff20694c57df0e7dd33fd4105769d033cb25fafc61c4b1b8153c0ed7cd2c"
+  },
+  "runs": [
+    {
+      "dataset": "GC",
+      "frame": 250,
+      "file": "GC_Dataset_ped1-12685_time1560-1620_interp9_xrange5-25_yrange15-35.npy",
+      "input_hash": "df54403c12c415b5d767eba842265d47989bfe648fa16dd40497c11b28af28e5",
+      "n": 23,
+      "order": [
+        "dense",
+        "active"
+      ],
+      "valid_edges": 6057,
+      "possible_edges": 46000,
+      "max_feature_error": 7.152557373046875e-07,
+      "samples": {
+        "dense": {
+          "seconds": 0.8037983225658536,
+          "points": 2300,
+          "mean_m": 0.0,
+          "max_m": 0.0,
+          "mae_m": 2.5866944789886475,
+          "mask_diff": 0
+        },
+        "active": {
+          "seconds": 0.7193122683092952,
+          "points": 2300,
+          "mean_m": 5.583042366197333e-07,
+          "max_m": 6.031566044839565e-06,
+          "mae_m": 2.5866949558258057,
+          "mask_diff": 0
+        }
+      }
+    },
+    {
+      "dataset": "GC",
+      "frame": 400,
+      "file": "GC_Dataset_ped1-12685_time1560-1620_interp9_xrange5-25_yrange15-35.npy",
+      "input_hash": "df54403c12c415b5d767eba842265d47989bfe648fa16dd40497c11b28af28e5",
+      "n": 27,
+      "order": [
+        "active",
+        "dense"
+      ],
+      "valid_edges": 5490,
+      "possible_edges": 54000,
+      "max_feature_error": 1.430511474609375e-06,
+      "samples": {
+        "active": {
+          "seconds": 0.716179140843451,
+          "points": 2700,
+          "mean_m": 3.1002987270767335e-06,
+          "max_m": 8.317358151543885e-05,
+          "mae_m": 1.8969638347625732,
+          "mask_diff": 0
+        },
+        "dense": {
+          "seconds": 0.7393261203542352,
+          "points": 2700,
+          "mean_m": 0.0,
+          "max_m": 0.0,
+          "mae_m": 1.8969616889953613,
+          "mask_diff": 0
+        }
+      }
+    },
+    {
+      "dataset": "UCY",
+      "frame": 250,
+      "file": "UCY_Dataset_time162-216_timeunit0.08.npy",
+      "input_hash": "92496b7f897443bd5edae84ea69561c18e3512de2550e42d8b1af8f64c564166",
+      "n": 19,
+      "order": [
+        "dense",
+        "active"
+      ],
+      "valid_edges": 4729,
+      "possible_edges": 38000,
+      "max_feature_error": 1.1920928955078125e-06,
+      "samples": {
+        "dense": {
+          "seconds": 0.6643179124221206,
+          "points": 1900,
+          "mean_m": 0.0,
+          "max_m": 0.0,
+          "mae_m": 2.944417953491211,
+          "mask_diff": 0
+        },
+        "active": {
+          "seconds": 0.638795517385006,
+          "points": 1900,
+          "mean_m": 6.965011039028468e-07,
+          "max_m": 7.108963018254144e-06,
+          "mae_m": 2.94441819190979,
+          "mask_diff": 0
+        }
+      }
+    },
+    {
+      "dataset": "UCY",
+      "frame": 400,
+      "file": "UCY_Dataset_time162-216_timeunit0.08.npy",
+      "input_hash": "92496b7f897443bd5edae84ea69561c18e3512de2550e42d8b1af8f64c564166",
+      "n": 16,
+      "order": [
+        "active",
+        "dense"
+      ],
+      "valid_edges": 1158,
+      "possible_edges": 32000,
+      "max_feature_error": 1.430511474609375e-06,
+      "samples": {
+        "active": {
+          "seconds": 0.5119142793118954,
+          "points": 1600,
+          "mean_m": 2.7596163931775664e-07,
+          "max_m": 2.2492363314086106e-06,
+          "mae_m": 2.8985133171081543,
+          "mask_diff": 0
+        },
+        "dense": {
+          "seconds": 0.5369156803935766,
+          "points": 1600,
+          "mean_m": 0.0,
+          "max_m": 0.0,
+          "mae_m": 2.898513078689575,
+          "mask_diff": 0
+        }
+      }
+    }
+  ],
+  "paired": true
+}
