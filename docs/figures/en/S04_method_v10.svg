@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="518.740157pt" height="150.23622pt" viewBox="0 0 518.740157 150.23622" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-18T12:46:59.532393</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>STDDN spatial inference study</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 150.23622 
+L 518.740157 150.23622 
+L 518.740157 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 10.374803 66.855118 
+L 140.059843 66.855118 
+L 140.059843 29.296063 
+L 10.374803 29.296063 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #0072b2; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 10.374803 129.20315 
+L 140.059843 129.20315 
+L 140.059843 91.644094 
+L 10.374803 91.644094 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #0072b2; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 170.665512 66.855118 
+L 306.575433 66.855118 
+L 306.575433 29.296063 
+L 170.665512 29.296063 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #00866b; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 170.665512 129.20315 
+L 306.575433 129.20315 
+L 306.575433 91.644094 
+L 170.665512 91.644094 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #00866b; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 342.368504 98.404724 
+L 410.842205 98.404724 
+L 410.842205 60.845669 
+L 342.368504 60.845669 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #545a63; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 438.335433 98.404724 
+L 508.365354 98.404724 
+L 508.365354 60.845669 
+L 438.335433 60.845669 
+z
+" clip-path="url(#pb2cf2f3966)" style="fill: #ffffff; stroke: #545a63; stroke-width: 0.85; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font: 700 7px 'Arial'; text-anchor: start" x="10.374803" y="15.023622" transform="rotate(-0, 10.374803, 15.023622)">Refresh frame r</text>
+   </g>
+   <g id="text_2">
+    <text style="font: 700 7px 'Arial'; text-anchor: start" x="170.665512" y="15.023622" transform="rotate(-0, 170.665512, 15.023622)">Reuse frame t</text>
+   </g>
+   <g id="text_3">
+    <text style="font: 700 7px 'Arial'; text-anchor: start" x="342.368504" y="15.023622" transform="rotate(-0, 342.368504, 15.023622)">Prediction</text>
+   </g>
+   <g id="text_4">
+    <text style="font: 700 7px 'Arial'; text-anchor: start" x="438.335433" y="15.023622" transform="rotate(-0, 438.335433, 15.023622)">State update</text>
+   </g>
+   <g id="text_5">
+    <text style="font: 6.7px 'Arial'" transform="translate(36.297651 45.771078)">Build the interaction graph</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(35.754323 53.765696)">Store layer messages m(r)</text>
+   </g>
+   <g id="text_6">
+    <text style="font: 6.7px 'Arial'" transform="translate(46.362831 108.159938)">Encode history H(r)</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(36.487135 116.154556)">Store full and proxy codes</text>
+   </g>
+   <g id="text_7">
+    <text style="font: 6.7px 'Arial'" transform="translate(190.770433 45.906282)">Update the node state with m(r),</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(203.981472 53.790664)">speed and acceleration</text>
+   </g>
+   <g id="text_8">
+    <text style="font: 6.7px 'Arial'" transform="translate(197.847308 108.215056)">Correct the full history code</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(192.252285 116.099438)">with the change in proxy output</text>
+   </g>
+   <g id="text_9">
+    <text style="font: 6.7px 'Arial'" transform="translate(357.424511 77.359943)">Decoder and</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(361.894667 85.276045)">goal force</text>
+   </g>
+   <g id="text_10">
+    <text style="font: 6.7px 'Arial'" transform="translate(453.608948 77.375803)">Integrate and</text>
+    <text style="font: 6.7px 'Arial'" transform="translate(455.106503 85.260185)">store history</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 141.057366 110.423622 
+Q 155.360862 110.423622 168.881734 110.423622 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+    <path d="M 166.201734 109.083622 
+L 168.881734 110.423622 
+L 166.201734 111.763622 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 307.333502 109.771336 
+Q 324.471443 95.024862 341.016144 80.788845 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+    <path d="M 338.110668 81.521107 
+L 341.016144 80.788845 
+L 339.858668 83.552583 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 141.057366 48.075591 
+Q 155.360862 48.075591 168.881734 48.075591 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+    <path d="M 166.201734 46.735591 
+L 168.881734 48.075591 
+L 166.201734 49.415591 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 307.324763 48.736083 
+Q 324.471257 63.849766 341.030645 78.445948 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+    <path d="M 339.906233 75.668593 
+L 341.030645 78.445948 
+L 338.134114 77.679065 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 411.838968 79.625197 
+Q 424.587481 79.625197 436.55337 79.625197 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+    <path d="M 433.87337 78.285197 
+L 436.55337 79.625197 
+L 433.87337 80.965197 
+" style="fill: none; stroke: #000000; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pb2cf2f3966">
+   <rect x="0" y="0" width="518.740157" height="150.23622"/>
+  </clipPath>
+ </defs>
+</svg>

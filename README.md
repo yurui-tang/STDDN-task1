@@ -1,6 +1,8 @@
 # STDDN Task 1
 
-本轮最新结果见 [V15 研究总结](docs/TASK1_V15.md)、[方法与复现](docs/REPRODUCE_V15.md)、[相近研究](docs/PRIOR_ART_V15.md) 和 [测量记录](docs/measured_results/v15/)。
+新增 [跨模型验证](docs/TASK1_V16.md) · [英文图](docs/figures/en/) · [英文图注](docs/FIGURE_LEGENDS_EN.md) · [逐次测量](docs/measured_results/v16/)。
+
+STDDN 主实验见 [V15 研究总结](docs/TASK1_V15.md)、[方法与复现](docs/REPRODUCE_V15.md)、[相近研究](docs/PRIOR_ART_V15.md) 和 [测量记录](docs/measured_results/v15/)。
 
 
 This repository tracks the recovery and deepening of the STDDN on-demand inference work.
