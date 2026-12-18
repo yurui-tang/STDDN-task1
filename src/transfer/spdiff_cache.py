@@ -10,6 +10,8 @@ class FactoredSampler:
 
     def __init__(self, diffusion, mode="batched", refresh=None, fresh_history=False):
         self.fresh_history = fresh_history
+        self.history_period = None
+        self.history_step = 0
         self.proxy = None
         self.plain = False
         self.receivers = False
@@ -57,13 +59,20 @@ class FactoredSampler:
             return z.expand(k, *z.shape[1:])
 
         fresh = self.refresh is None or self.refresh(context[0])
-        if fresh or self.fresh_history:
+        # The V16 control updates the spatial graph on EVERY frame. Only the
+        # personal LSTM uses an anchored proxy between exact evaluations.
+        update_history = fresh or self.fresh_history
+        if self.history_period is not None:
+            assert self.refresh is None and self.proxy is not None and not self.plain
+            update_history = self.history_step % self.history_period == 0
+            self.history_step += 1
+        if update_history:
             h = net.dropout1(net.relu1(net.history_encoder(context[4])))
             _, (h, _) = net.history_LSTM(h.flatten(0, 1))
             h = net.lstm_output(h.reshape(1, n, -1))
         if self.proxy is not None:
             z = self.proxy(context[4].nan_to_num().flatten(-2))
-            if fresh:
+            if update_history:
                 self.proxy_anchor = z
                 self.h_anchor = h
             h = z if self.plain else self.h_anchor + (z - self.proxy_anchor)

@@ -23,6 +23,7 @@ def main():
     p.add_argument("seed", type=int)
     p.add_argument("out", type=Path)
     p.add_argument("--pilot", action="store_true")
+    p.add_argument("--temporal", action="store_true")
     args = p.parse_args()
     ds, seed, out = args.dataset, args.seed, args.out
     torch.set_num_threads(4)
@@ -105,8 +106,25 @@ def main():
                         max_abs=float((z - y).abs().nan_to_num().max()),
                     )
                 )
+    if args.temporal:
+        from importlib.util import module_from_spec, spec_from_file_location
+        from transport_v8 import restore
+
+        path = Path(__file__).with_name("spdiff_cache.py")
+        spec = spec_from_file_location("history_v16", path)
+        mod = module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        proxy = restore(ds + "_t.pt")
+        meta.update(
+            proxy=sha(ds + "_t.pt"),
+            adapter=sha(path),
+            period=8,
+            transport=sha("transport_v8.py"),
+        )
+        variants.pop("shared")
+        variants["history8"] = variants["gather"]
     names = list(variants)
-    rot = (seed - 901) % 3
+    rot = (seed - (911 if args.temporal else 901)) % 3
     order = names[rot:] + names[:rot]
     meta["order"] = order
     meta["runs"] = {}
@@ -119,7 +137,11 @@ def main():
             for n, fn in zip(nets, variants[method]):
                 n.forward = fn
             batch = snapshot(d, start + 7 if warm else stop)
-            model.diffusion.sample = FactoredSampler(model.diffusion)
+            sampler = mod.FactoredSampler if args.temporal else FactoredSampler
+            model.diffusion.sample = sampler(model.diffusion)
+            if method == "history8":
+                model.diffusion.sample.history_period = 8
+                model.diffusion.sample.proxy = proxy
             torch.manual_seed(seed)
             ev1 = torch.cuda.Event(enable_timing=True)
             ev2 = torch.cuda.Event(enable_timing=True)
@@ -136,6 +158,9 @@ def main():
             elapsed = time.perf_counter() - t
             peak = torch.cuda.max_memory_allocated() - before
             if not warm:
+                if method == "history8":
+                    assert model.diffusion.sample.history_step == stop - start
+                    meta["lstm_calls"] = (stop - start + 7) // 8
                 rngs.append((torch.get_rng_state(), torch.cuda.get_rng_state()))
                 valid = pred.mask_p[:stop].bool()
                 x = pred.position[:stop]
