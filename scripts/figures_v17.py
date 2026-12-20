@@ -1,7 +1,9 @@
 """English vector plots built exclusively from the unified measurements."""
 
 from pathlib import Path
-import argparse, csv, json
+import argparse
+import csv
+import json
 import numpy as np
 import matplotlib as mpl
 

@@ -1,7 +1,11 @@
 """Audit V17 from JSON and optionally first-process raw coordinates. Python 3.10+, numpy for --traces."""
 
 from pathlib import Path
-import argparse, csv, json, math, statistics as st
+import argparse
+import csv
+import json
+import math
+import statistics as st
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENES = ["gc", "ucy", "eth", "hotel"]
@@ -42,11 +46,12 @@ def audit_arrays(path, j, kind):
         and not valid[: j["meta"]["start"] + 1].any()
     )
     if kind != "matched":
-        assert not (valid & a["injection"]).any() if kind == "main" else True
+        if kind == "main":
+            assert not (valid & a["injection"]).any()
         assert a["injection"].sum() == j["meta"]["injected"]
-        for k, l in [("full", "live"), ("full", "early"), ("risk", "old")]:
-            identical(a[k], a[l])
-            identical(a[k + "_mask"], a[l + "_mask"])
+        for k, other in [("full", "live"), ("full", "early"), ("risk", "old")]:
+            identical(a[k], a[other])
+            identical(a[k + "_mask"], a[other + "_mask"])
         if kind == "main":
             identical(a["old"], a["fixed"])
     else:
@@ -64,7 +69,10 @@ def audit_arrays(path, j, kind):
         common &= live(a[k])
     t = np.arange(len(valid))[:, None]
     last = valid & (t == (valid * t).max(0))
-    norm = lambda v: np.linalg.norm(v, axis=-1)
+
+    def norm(v):
+        return np.linalg.norm(v, axis=-1)
+
     # All-method intersection: re-score only co-present people, one count for each unordered pair/frame.
     tt, ii, jj = [], [], []
     for fr in np.where(common.any(axis=1))[0]:
@@ -325,6 +333,28 @@ def write_csv(p, rows):
         w.writerows(rows)
 
 
+def sensitivity(v):
+    rows = []
+    for key in ["both_8", "both_12"]:
+        for ref in ["full", "paper", "live", "old"]:
+            for omit in ["none", *SCENES]:
+                subset = [row for name, row in v["scenes"].items() if name != omit]
+                baseline = st.mean(df[ref]["ms"] for df in subset)
+                candidate = st.mean(df[key]["ms"] for df in subset)
+                rows.append(
+                    dict(
+                        reference=ref,
+                        candidate=key,
+                        removed=omit,
+                        baseline_ms=baseline,
+                        candidate_ms=candidate,
+                        speedup=baseline / candidate,
+                        saved_pct=(1 - candidate / baseline) * 100,
+                    )
+                )
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", type=Path, default=ROOT / "docs/measured_results/v17")
@@ -374,6 +404,7 @@ def main():
     if a.traces:
         assert n == 108
     if a.save:
+        write_csv(a.base / "sensitivity.csv", sensitivity(result["main"]))
         (a.base / "summary.json").write_text(
             json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
