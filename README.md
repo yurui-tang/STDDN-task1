@@ -1,5 +1,7 @@
 # STDDN Task 1
 
+[历史增量校正及入场检验 V18–V21](docs/TASK1_V20.md) · [等价条件和边界](docs/THEORY_V20.md) · [创新复审](docs/REVIEW_V20.md) · [测量数据](docs/measured_results/v20/)
+
 [统一推理基线与同周期对照](docs/TASK1_V17.md) · [方法键与实验设计](docs/V17_PROTOCOL.md) · [原始计时和表格](docs/measured_results/v17/)。
 
 新增 [跨模型验证](docs/TASK1_V16.md) · [英文图](docs/figures/en/) · [英文图注](docs/FIGURE_LEGENDS_EN.md) · [逐次测量](docs/measured_results/v16/)。

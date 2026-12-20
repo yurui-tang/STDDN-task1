@@ -1,4 +1,5 @@
 """English plots generated from the audit tables; no manual data points."""
+
 from pathlib import Path
 import json, csv, sys
 from statistics import mean
@@ -263,8 +264,7 @@ f.legend(
 a.set_yticks([30, 60, 100, 200, 400, 800], ["30", "60", "100", "200", "400", "800"])
 save(f, "04_behavior")
 
-if "lmain" not in s:
-    sys.exit(0)
+assert "lmain" in s
 f, (a, b) = plt.subplots(1, 2, figsize=(7.04, 2.8))
 f.subplots_adjust(left=0.11, right=0.97, bottom=0.21, top=0.738, wspace=0.41)
 panel(a, "a", "Paired runtime")
@@ -331,3 +331,69 @@ f.legend(
     bbox_to_anchor=(0.53, 0.999),
 )
 save(f, "05_runtime")
+
+# No pooling of test clips as independent people: the second panel summarizes local actions only.
+phases = ["entry1901", "entry1902", "entry1903", "window1901"]
+extra = json.loads((base / "boundary.json").read_text())["results"]
+strata = read("strata")
+f, (a, b) = plt.subplots(1, 2, figsize=(7.04, 3.02))
+f.subplots_adjust(left=0.103, right=0.967, bottom=0.22, top=0.745, wspace=0.45)
+panel(a, "a", "Later time segments")
+panel(b, "b", "Fixed-state action error")
+for k, lab, color, mk, off in [
+    ("base", "V17", grey, "s", -0.22),
+    ("lift", "V20", navy, "^", -0.075),
+    ("pool", "Uniform replay", orange, "D", 0.075),
+    ("birth", "Short-history replay", teal, "o", 0.22),
+]:
+    a.plot(
+        np.arange(4) + off,
+        [extra[ph][k]["mm"] for ph in phases],
+        ls="",
+        marker=mk,
+        color=color,
+        ms=4.7,
+        label=lab,
+    )
+    vals = []
+    for group in ["absent", "partial", "full"]:
+        ss = [r for r in strata if r["method"] == k and r["group"] == group]
+        vals.append(
+            np.sqrt(
+                np.average(
+                    [float(x["mse_action"]) for x in ss],
+                    weights=[int(x["points"]) for x in ss],
+                )
+            )
+        )
+    b.plot(np.arange(3) + off, vals, ls="", marker=mk, color=color, ms=4.7)
+a.set(
+    xticks=np.arange(4),
+    xticklabels=["1901", "1902", "1903", "1901"],
+    xlim=(-0.5, 3.5),
+    ylabel="Mean trajectory drift (mm)",
+)
+a.set_ylim(bottom=0)
+a.axvline(2.5, lw=0.8, color=grey, ls="--")
+a.text(0.375, -0.235, "Entry only", ha="center", transform=a.transAxes)
+a.text(0.875, -0.235, "Window", ha="center", transform=a.transAxes)
+b.set(
+    xticks=np.arange(3),
+    xticklabels=["Absent\nat anchor", "Partial\nhistory", "Full\nhistory"],
+    xlim=(-0.5, 2.5),
+    yscale="log",
+    ylabel="Action RMS error (m s$^{-2}$)",
+)
+for ax in (a, b):
+    ax.grid(axis="y", color=light, lw=0.6)
+f.legend(
+    *a.get_legend_handles_labels(),
+    ncol=4,
+    loc="upper center",
+    bbox_to_anchor=(0.531, 0.999),
+    columnspacing=1.2,
+    handletextpad=0.35,
+)
+b.set_yticks([.0003, .001, .003, .006], ["0.0003", "0.001", "0.003", "0.006"])
+b.tick_params(axis="y", labelsize=7.5)
+save(f, "06_boundary")
