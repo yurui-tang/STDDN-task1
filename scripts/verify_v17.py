@@ -171,6 +171,12 @@ def summarise(base, kind, traces=None, nrep=5):
                 cfg["methods"],
             ) == (s, rep, "entry" if kind == "entry" else "window", rounds, keys)
             assert set(vals) == set(keys) and m["dtype"] == "torch.float32"
+            for info in vals.values():
+                # The scorer also kept 96-step sums. Re-aggregate those separately from the means.
+                blocks = info["blocks"]
+                assert sum(v["n"] for v in blocks) == info["n"]
+                check(sum(v["mae_sum"] for v in blocks) / info["n"], info["mae"])
+                check(sum(v["drift_sum"] for v in blocks) / info["n"], info["drift"])
             if kind != "matched":
                 assert m["source"]["unified_v17.py"] in VERSIONS
             desc = {
