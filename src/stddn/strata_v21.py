@@ -4,7 +4,7 @@ import json, sys, torch, numpy as np
 from pathlib import Path
 from benchmark_clock_v6 import load, sha
 from benchmark_topology import execute
-from factors_v18 import prepare, Collector, from_file
+from factors_v18 import prepare, from_file
 from transport_v8 import restore
 from quotient_v19 import block
 
@@ -14,7 +14,6 @@ def run(root):
     tr, _, _ = load("eth")
     cfg, net = prepare(tr)
     tr.injection = "entry"
-    cfg.spatial_cls = Collector
     cfg.proxy = None
     late = root / "late"
     dest = late / "strata"
@@ -36,7 +35,23 @@ def run(root):
         cfg.v18_log = torch.full(
             (length, n, 52 + cfg.context_dim), float("nan"), device="cuda"
         )
-        res, _, _, _ = execute(tr, scene, start, "retain_8", 8)
+        # Hook the actual live encoder: the accelerated spatial kernel is not bitwise identical.
+        cursor = torch.zeros(1, device="cuda", dtype=torch.long)
+        encode = net.encode_cached_context
+
+        def observed(a, beta, ctx, **options):
+            rep = encode(a, beta, ctx, **options)
+            packed = torch.cat([ctx[0][..., :2], ctx[4].flatten(-2), a, rep[-1]], -1)
+            cfg.v18_log.index_copy_(0, cursor, packed)
+            cursor.add_(1)
+            return rep
+
+        try:
+            net.encode_cached_context = observed
+            res, _, _, _ = execute(tr, scene, start, "live", 8)
+            assert int(cursor) == length
+        finally:
+            net.encode_cached_context = encode
         log = cfg.v18_log
         trace = late / "entry1901" / (name + "_0.npz")
         with np.load(trace) as z:
