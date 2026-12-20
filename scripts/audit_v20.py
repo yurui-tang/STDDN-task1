@@ -397,6 +397,47 @@ def onset(raw, out):
     dump(out, "onset", rows)
 
 
+def mixed(raw, out):
+    rows = []
+    for d in DEV:
+        f = raw / "mix" / (d + ".json")
+        if not f.exists():
+            continue
+        info = read(f)
+        with np.load(f.with_suffix(".npz")) as a:
+            z, u, v, g, wo = [a[k] for k in ["z", "u", "v", "g", "wo"]]
+        y = np.maximum(0, np.stack([z, z + u, z + v, z + u + v]))
+        diff = y[3] - y[2] - y[1] + y[0]
+        # Alternative independent geometry: integrate the v increment over the u interval.
+        overlap = np.maximum(
+            0,
+            np.minimum(np.maximum(z, z + u), np.maximum(-v, 0))
+            - np.maximum(np.minimum(z, z + u), np.minimum(-v, 0)),
+        )
+        assert np.max(np.abs(diff - np.sign(u * v) * overlap)) < 1e-12
+        assert np.all(np.abs(diff @ wo.T) <= overlap @ np.abs(wo.T) + 1e-12)
+        assert len(z) == info["points"] == read(raw / "diag" / (d + ".json"))["points"]
+        assert int((overlap > 1e-12).sum()) == info["overlap_units"]
+        close(
+            np.sqrt(np.mean(np.sum((diff @ wo.T) ** 2, axis=-1))),
+            info["mixed_rms"],
+            1e-12,
+        )
+        measure = info.pop("local_error")
+        truth = np.maximum(0, z + u + g) @ wo.T
+        for i, k in enumerate(["held", "space", "history", "both"]):
+            close(
+                np.sqrt(np.mean(np.sum((y[i] @ wo.T - truth) ** 2, axis=-1))),
+                measure[i],
+                1e-12,
+            )
+            info[k] = measure[i]
+        del info["script"]
+        rows.append(info)
+    dump(out, "interaction", rows)
+    return len(rows)
+
+
 def main(args):
     raw, out = args.root, args.out
     out.mkdir(exist_ok=True, parents=True)
@@ -622,12 +663,13 @@ def main(args):
             },
             flush=True,
         )
+    n_mix = mixed(raw, out)
     n_schedule = schedules(raw, out)
     n_active = active_replays(raw, out)
     if not args.scalars:
         onset(raw, out)
     if not args.phases:
-        assert n_schedule == 88 and n_active == 40
+        assert n_schedule == 88 and n_active == 40 and n_mix == 4
         assert len(learn) == 4 * (3 * 3 + 5 + 1) + 2 * 3 and len(lags) == 14 * 9 * 8
         for d in DEV:
             assert (
@@ -648,6 +690,7 @@ def main(args):
     ]:
         dump(out, k, rows)
     stats = dict(
+        mixed_scenes=n_mix,
         schedule_rollouts=n_schedule,
         active_rollouts=n_active,
         records=samples,

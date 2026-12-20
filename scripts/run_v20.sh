@@ -30,6 +30,7 @@ for d in "${scenes[@]}"; do
  for s in 1802 1803;do run_gpu seed-$d-$s bench_v18.py $d "$root" seed$s --rounds 0 --seed $s --methods live base feature force impulse;done
  run_gpu risk-$d bench_v20.py $d "$root" risk --rounds 0 --methods live old old-off old-dense old-dense-off base lift
  run_gpu schedule-$d schedule_v20.py "$root" $d
+ run_gpu mix-$d interaction_v20.py "$root" $d
  run_gpu active-$d active_v20.py "$root" $d
  if [[ $d == eth ]];then run_gpu diag-$d check_v19.py $d "$root" "${a[@]}" "${b[@]}";else run_gpu diag-$d check_v19.py $d "$root";fi
 done
