@@ -14,4 +14,5 @@ for s in 1902 1903;do
  run fit$s axis_v22.py "$sub" "$s" release axis phaseiso
  for p in entry window;do run repl$p$s bench_v22.py "$sub" repl "$s" "$p" phase release axis phaseiso;done
 done
+run equivalence axis_v22.py "$sub" 1901 axis
 echo DONE

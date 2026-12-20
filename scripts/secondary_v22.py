@@ -18,8 +18,27 @@ def run(root, out):
             f = sub / "weights" / f"eth_{k}_{seed}.json"
             a = read(f)
             b = read(root / "weights" / f"eth_{k}_1901.json")
+            if k == "axis":
+                # Full driver acquired additional modes after the first screen. Refit seed 1901
+                # under the later source and require an identical checkpoint, not similar scores.
+                again = sub / "weights/eth_axis_1901.json"
+                clone = read(again)
+                assert b["weight"] == clone["weight"] == sha(again.with_suffix(".pt"))
+                assert (
+                    clone["history"] == b["history"] and clone["source"] == a["source"]
+                )
+                if a["source"] != b["source"]:
+                    assert (
+                        b["source"]
+                        == "7567aeab4b1c56993c99b77a306d1e0b80c5986afda4da3cc72491f8932ba84c"
+                    )
+                    assert (
+                        a["source"]
+                        == "478ffeb2de3c670c523b9c3cb5295ead143ade4e6da222d7592c1917f590b4be"
+                    )
+            else:
+                assert a["source"] == b["source"]
             for x in [
-                "source",
                 "train",
                 "bank",
                 "initial",
