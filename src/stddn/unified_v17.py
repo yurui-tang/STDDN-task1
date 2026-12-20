@@ -80,7 +80,9 @@ def campaign(a):
             assert digest(scene)==meta['digest']
             path=st.get('history_frames',st.get('refresh_frames',[]))
             calls=int(st['model_calls'])
-            if k in ['full','early','live']: assert calls==nsteps
+            if k in ['full','live']: assert calls==nsteps
+            # The intermediate stage checks on every tick, but does not encode empty frames.
+            if k=='early': assert 0 < calls <= nsteps
             if k.startswith('both_'): assert path==[i for i in range(start,start+nsteps) if i==start or i%p==0]
             if k in refs:
                 assert path==paths[k]
