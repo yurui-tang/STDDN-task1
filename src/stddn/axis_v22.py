@@ -16,6 +16,8 @@ def coordinates(z, wh, wo, ys, mode):
     m = gates.T @ gates / len(gates)
     b = wo.double()
     w = wh.double() * ys.double()
+    if mode == 'meanbridge':
+        m=gates.mean(0)[:,None]*gates.mean(0)[None,:]
     if mode == 'open':
         m = torch.ones_like(m)
     gram = w.T @ (m * (b.T @ b)) @ w
@@ -26,11 +28,11 @@ def coordinates(z, wh, wo, ys, mode):
     u *= torch.sign(u[u.abs().argmax(0), torch.arange(len(u),device=u.device)])
     val = val.clamp_min(0)
     sal = val / val.mean()
-    rot = u if mode in ('axis', 'rotate', 'open', 'soft','axisbirth','axisbridge') else torch.eye(len(val),device=z.device,dtype=torch.double)
+    rot = u if mode in ('axis', 'rotate', 'open', 'soft','axisbirth','axisbridge','release','phase','meanbridge','phaseentry','phasewindow') else torch.eye(len(val),device=z.device,dtype=torch.double)
     metric = (rot.T @ gram @ rot) / val.mean()
     if mode == 'diag':
         metric = torch.diag(gram.diag()/val.mean())
-    if mode == 'rotate':
+    if mode in ('rotate','bridge','phaseiso'):
         metric = torch.eye(len(val),device=z.device,dtype=torch.double)
     if mode == 'soft':
         metric = torch.diag(sal.sqrt()/sal.sqrt().mean())
@@ -51,9 +53,16 @@ def fit(root, seed, kinds):
         alt=entry
         key='pool'
         if mode=='axisbirth': key='birth'
-        if mode=='axisbridge':
+        if mode in ('axisbridge','bridge','grambridge','meanbridge'):
             mask=~entry[1][:,0].all(1)
             alt=tuple(t[mask] for t in entry)
+        source=root/'late/transitions.pt'
+        if mode.startswith('phase') or mode=='release':
+            from release_v22 import release
+            h,m,flags=release(root,tr)
+            source=root/'final/release.pt'
+            use={'release':flags[:,0]==1,'phaseentry':flags[:,1]==0,'phasewindow':flags[:,1]==1}.get(mode,flags[:,0]>=0)
+            alt=(h[use],m[use])
         t0=time.perf_counter()
         selected,info=replace(net,banks,alt,seed,key)
         x,h=(torch.cat(t) for t in zip(*selected))
@@ -83,7 +92,7 @@ def fit(root, seed, kinds):
         model[-1].weight.copy_((rot@model[-1].weight)*ys[:,None]); model[-1].bias.zero_()
         model[-1]=project(wh,model[-1]); assert all(p.isfinite().all() for p in model.parameters())
         torch.save(model.state_dict(),path)
-        note=dict(kind=mode,seed=seed,weight=sha(path),initial=sha(src),source=sha('axis_v22.py'),bank=sha(root/'late/transitions.pt'),train=sha(root/'collect/eth.json'),steps=6000,pairs=len(x),spectrum=spectrum,gates=gate,history=logs,seconds=time.perf_counter()-t0,params=sum(p.numel() for p in model.parameters()),**info)
+        note=dict(kind=mode,seed=seed,weight=sha(path),initial=sha(src),source=sha('axis_v22.py'),bank=sha(source),train=sha(root/'collect/eth.json'),steps=6000,pairs=len(x),spectrum=spectrum,gates=gate,history=logs,seconds=time.perf_counter()-t0,params=sum(p.numel() for p in model.parameters()),**info)
         path.with_suffix('.json').write_text(json.dumps(note,indent=2,allow_nan=False))
         print('FIT',mode,seed,logs[-1],note['seconds'],sum(spectrum[:2])/sum(spectrum),flush=True)
 
