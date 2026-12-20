@@ -1,0 +1,26 @@
+{
+  "gate": [
+    "docs/source/notebooks/demo-data/bottleneck/040_c_56_h-.txt",
+    "aa36fd35f4af8f729441488415d7e558035fded26b3f060b051cbc20a85b4a67"
+  ],
+  "bi03": [
+    "docs/source/notebooks/demo-data/bi-directional/bi_corr_400_b_03.txt",
+    "e7c2b70c231f206897439187e8ad0255ebd10605fd311401102801b686c7d463"
+  ],
+  "bi08": [
+    "docs/source/notebooks/demo-data/bi-directional/bi_corr_400_b_08.txt",
+    "ccdbfeb6045aba715bf65db1dcf5b711bb05cae93cfff2f1af1fe3721ba97618"
+  ],
+  "uni01": [
+    "docs/source/notebooks/demo-data/uni-directional/traj_UNI_CORR_500_01.txt",
+    "8b97309a9eddf218e3d791ab9c35c381210b0febe984e2a7784a173263843690"
+  ],
+  "uni03": [
+    "docs/source/notebooks/demo-data/uni-directional/traj_UNI_CORR_500_03.txt",
+    "64dd3f7f78fcc8b93633d9bc00e70dce61a4df05f5f4e7a9797339a47308ea2b"
+  ],
+  "uni08": [
+    "docs/source/notebooks/demo-data/uni-directional/traj_UNI_CORR_500_08.txt",
+    "25d119c8083438476e7cc3deaac0b93a5147b5d2686bb7991517ffefe02403ff"
+  ]
+}
