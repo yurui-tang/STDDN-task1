@@ -1,0 +1,22 @@
+{
+  "030": [
+    "tests/unit_tests/io/test-data/030_c_56_h0.txt",
+    25,
+    "10f3595ae62da22060a473753ab4dbea0b76032c267a3a3411e86202166731b2"
+  ],
+  "bottleneck": [
+    "tests/reference_tests/data/bottleneck/traj.txt",
+    16,
+    "d16e0ca884072480cb97ca57f0b61ee8bd2aac6e73c9b51c96a5af3dad67ef5e"
+  ],
+  "corridor": [
+    "tests/reference_tests/data/corridor/traj.txt",
+    25,
+    "a7790fa2c128b968408e02b51ea360928bf5995bbbca0ed3a45e1040e786496c"
+  ],
+  "corner": [
+    "tests/reference_tests/data/corner/traj.txt",
+    16,
+    "fd665aaf8e2a4afdc00409dbc0ebb0f7d0908505bb7f6c67a0cc2d25cb68ac8d"
+  ]
+}
