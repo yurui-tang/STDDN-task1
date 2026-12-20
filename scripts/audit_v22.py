@@ -216,7 +216,7 @@ def run(root, old, out, dev=False):
                 with np.load(f.with_suffix(".npz")) as buf:
                     data = {k: buf[k] for k in buf.files}
                 # Reuse the verified raw point checks. Custom primary-only event support below.
-                audit(root, "uo1902", d, data, rec, [], [], None)
+                audit(root, ph, d, data, rec, [], [], None, compute_events=False)
                 prior = (
                     (
                         old

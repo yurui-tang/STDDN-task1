@@ -125,7 +125,7 @@ def behavior(z, valid, phase, d):
                 )
 
 
-def audit(root, phase, d, trace, r, events, proof, old):
+def audit(root, phase, d, trace, r, events, proof, old, *, compute_events=True):
     m = r["metrics"]
     valid = trace["valid"]
     inj = trace["injection"]
@@ -209,7 +209,7 @@ def audit(root, phase, d, trace, r, events, proof, old):
                 ),
             )
         )
-    if phase not in (
+    if compute_events and phase not in (
         "seed1802",
         "seed1803",
         "held1802",
