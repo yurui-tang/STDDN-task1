@@ -49,7 +49,7 @@ def timing():
         for ax,metric in zip(axs,('live_x','mm')):
             ax.plot(x,a.loc[keys,metric],color=C[index],marker=['s','^','o'][index],markersize=4.5,label=name,mec='white',mew=.5)
             ax.set_xticks(x,k);ax.set_xlabel('Refresh interval (frames)')
-    axs[0].set_ylabel('Speedup vs. framewise reference (脳)');axs[0].axhline(1,linestyle=':',color='#87929b',lw=.8)
+    axs[0].set_ylabel('Speedup vs. framewise reference (×)');axs[0].axhline(1,linestyle=':',color='#87929b',lw=.8)
     axs[1].set_ylabel('Mean displacement (mm)');axs[1].set_yscale('log');axs[1].axhline(1,ls=':',color='#87929b',lw=.8)
     frame(axs[0],'a   End-to-end speed');frame(axs[1],'b   Rollout fidelity')
     f.legend(*axs[0].get_legend_handles_labels(),ncol=3,loc='lower center',bbox_to_anchor=(.5,-.21));fig('02_Refresh_frontier')
@@ -67,7 +67,7 @@ def timing():
         a=cells[cells.method==m].groupby('dataset').mean(numeric_only=True)
         b=cells[cells.method=='live'].groupby('dataset').mean(numeric_only=True)
         axs[1].bar(x+(j-.5)*.35,(b.ms/a.ms)[order],.315,label=name,color=C[4 if j==0 else 2])
-    frame(axs[1],'b   Sources of acceleration');axs[1].set_xticks(x,[d.upper() for d in order]);axs[1].set_ylabel('Speedup vs. framewise reference (脳)')
+    frame(axs[1],'b   Sources of acceleration');axs[1].set_xticks(x,[d.upper() for d in order]);axs[1].set_ylabel('Speedup vs. framewise reference (×)')
     for ax in axs:ax.legend(loc='upper center',bbox_to_anchor=(.5,-.14),ncol=3,fontsize=7,columnspacing=1.05,handlelength=1)
     fig('03_Teacher_weights')
 
@@ -85,7 +85,7 @@ def spdiff():
     axs[0].axhline(1,c='#424b55',ls='--',lw=.85)
     for ax in axs:ax.set_xticks([0,1],['GC','UCY'])
     frame(axs[0],'a   SPDiff pilot weights: speed');frame(axs[1],'b   SPDiff pilot weights: fidelity')
-    axs[0].set_ylabel('Paired speedup vs. batched reference (脳)');axs[1].set_ylabel('Mean displacement (mm)')
+    axs[0].set_ylabel('Paired speedup vs. batched reference (×)');axs[1].set_ylabel('Mean displacement (mm)')
     f.legend(*axs[0].get_legend_handles_labels(),ncol=2,loc='lower center',bbox_to_anchor=(.5,-.16));fig('04_SPDiff_transfer')
 
 

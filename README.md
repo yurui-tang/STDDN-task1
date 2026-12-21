@@ -1,5 +1,7 @@
 # STDDN Task 1
 
+[V22 四教师、DD 与 SPDiff 补充实验](docs/TASK1_V22_EXTENSION.md) · [协议与追加分析边界](docs/V22_EXTENSION_PROTOCOL.md) · [原始证据复核](docs/REPRODUCE_V22_EXT.md) · [全部补测结果表](docs/measured_results/v22ext/)
+
 [历史增量校正及入场检验 V18–V21](docs/TASK1_V20.md) · [等价条件和边界](docs/THEORY_V20.md) · [创新复审](docs/REVIEW_V20.md) · [测量数据](docs/measured_results/v20/)
 
 [统一推理基线与同周期对照](docs/TASK1_V17.md) · [方法键与实验设计](docs/V17_PROTOCOL.md) · [原始计时和表格](docs/measured_results/v17/)。
