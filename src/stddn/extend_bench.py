@@ -13,7 +13,7 @@ from transport_v8 import restore
 
 CLOCKS=[2,4,8,16,32]
 FIXED=['live','features_8','fused','hold','pool','birth']
-METHODS=FIXED+[f'{name}-delta-{k}' for k in CLOCKS for name in ('phase','dd')]
+METHODS=FIXED+[f'{name}-delta-{k}' for k in CLOCKS for name in ('phase','dd','pool') if name!='pool' or k!=8]
 SMALL=['live','pool','birth','phase-delta-8','dd-delta-8']
 MEMORY=['live','features_8','fused','hold','pool','birth','phase-delta-8','dd-delta-8']
 ORIGINAL=core.run_method
