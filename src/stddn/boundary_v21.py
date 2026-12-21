@@ -14,9 +14,9 @@ import bench_v18 as core
 
 
 @torch.no_grad()
-def collect(root, tr):
+def collect(root, tr, dataset="eth"):
     dest = root / "late" / "transitions.pt"
-    sources = json.loads((root / "collect/eth.json").read_text())
+    sources = json.loads((root / f"collect/{dataset}.json").read_text())
     if dest.exists():
         note = json.loads(dest.with_suffix(".json").read_text())
         assert note["files"] == sources["files"] and sha(dest) == note["sha"]

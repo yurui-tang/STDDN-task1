@@ -6,12 +6,12 @@ from models.st_model import _observation_flags,_new_pedestrian_flags
 
 
 @torch.no_grad()
-def release(root,tr):
+def release(root,tr,dataset='eth'):
     dest=root/'final/release.pt'
     if dest.exists():
         assert json.loads(dest.with_suffix('.json').read_text())['sha']==sha(dest)
         return torch.load(dest,weights_only=True,map_location='cuda')
-    src=json.loads((root/'collect/eth.json').read_text())
+    src=json.loads((root/f'collect/{dataset}.json').read_text())
     cfg,net=prepare(tr);cfg.spatial_cls=Collector;cfg.proxy=None
     logs=[]; records=[]
     for policy in ('entry','window'):

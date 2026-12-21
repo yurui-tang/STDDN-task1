@@ -39,16 +39,16 @@ def coordinates(z, wh, wo, ys, mode):
     return rot.float(), metric.float(), val.flip(0).tolist(), gates.mean(0).tolist()
 
 
-def fit(root, seed, kinds):
-    tr, _, _ = load('eth')
+def fit(root, seed, kinds, dataset='eth'):
+    tr, _, _ = load(dataset)
     net = tr.model.pre_model.eval().requires_grad_(False)
-    data = setup('eth',root,net)
+    data = setup(dataset,root,net)
     _,_,z,wh,wo,_=data
-    entry = collect(root,tr)
+    entry = collect(root,tr,dataset)
     banks = pairs(data,net,seed)
     dest=root/'final/weights'; dest.mkdir(exist_ok=True,parents=True)
     for mode in kinds:
-        path=dest/f'eth_{mode}_{seed}.pt'
+        path=dest/f'{dataset}_{mode}_{seed}.pt'
         if path.with_suffix('.json').exists(): continue
         alt=entry
         key='pool'
@@ -59,14 +59,14 @@ def fit(root, seed, kinds):
         source=root/'late/transitions.pt'
         if mode.startswith('phase') or mode=='release':
             from release_v22 import release
-            h,m,flags=release(root,tr)
+            h,m,flags=release(root,tr,dataset)
             source=root/'final/release.pt'
             use={'release':flags[:,0]==1,'phaseentry':flags[:,1]==0,'phasewindow':flags[:,1]==1}.get(mode,flags[:,0]>=0)
             alt=(h[use],m[use])
         t0=time.perf_counter()
         selected,info=replace(net,banks,alt,seed,key)
         x,h=(torch.cat(t) for t in zip(*selected))
-        src='records/eth_830.pt'
+        src=f'records/{dataset}_830.pt'
         model=restore(src)
         xm,xs=x.mean((0,1)),x.std((0,1)).clamp_min(.15)
         ym,ys=h.mean((0,1)),h.std((0,1)).clamp_min(.005)
@@ -92,7 +92,7 @@ def fit(root, seed, kinds):
         model[-1].weight.copy_((rot@model[-1].weight)*ys[:,None]); model[-1].bias.zero_()
         model[-1]=project(wh,model[-1]); assert all(p.isfinite().all() for p in model.parameters())
         torch.save(model.state_dict(),path)
-        note=dict(kind=mode,seed=seed,weight=sha(path),initial=sha(src),source=sha('axis_v22.py'),bank=sha(source),train=sha(root/'collect/eth.json'),steps=6000,pairs=len(x),spectrum=spectrum,gates=gate,history=logs,seconds=time.perf_counter()-t0,params=sum(p.numel() for p in model.parameters()),**info)
+        note=dict(kind=mode,seed=seed,weight=sha(path),initial=sha(src),source=sha('axis_v22.py'),bank=sha(source),train=sha(root/f'collect/{dataset}.json'),steps=6000,pairs=len(x),spectrum=spectrum,gates=gate,history=logs,seconds=time.perf_counter()-t0,params=sum(p.numel() for p in model.parameters()),**info)
         path.with_suffix('.json').write_text(json.dumps(note,indent=2,allow_nan=False))
         print('FIT',mode,seed,logs[-1],note['seconds'],sum(spectrum[:2])/sum(spectrum),flush=True)
 
