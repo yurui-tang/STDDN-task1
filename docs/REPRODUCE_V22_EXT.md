@@ -13,6 +13,7 @@ python scripts/ext_behavior.py ../evidence ../check original
 python scripts/ext_events.py ../evidence ../check original
 python scripts/ext_audit.py ../evidence ../check
 python scripts/ext_control.py ../evidence ../check
+python scripts/ext_route_audit.py ../evidence ../check
 python scripts/ext_plots.py ../check ../check/figures
 ```
 
