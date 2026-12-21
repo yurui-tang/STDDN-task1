@@ -28,7 +28,13 @@ def factor(root,out):
                         if name!='pool':
                             assert m['steps']==6000 and m['pairs']==262144 and m['seed']==seed
                             assert m['initial']==sha(root/f'inputs/code/records/{d}_830.pt')
-                            assert m['source']==sha(Path('src/stddn/axis_v22.py'))
+                            if d=='eth' and name==PHASE:
+                                # Three frozen student files predate the multi-teacher wrapper (1967598).
+                                assert m['source']==sha(root/'inputs/v18/axis_v22.py')
+                                assert m['weight']==sha(root/'primary/weights'/model.name)
+                                assert m['bank']==sha(root/'inputs/v18/release.pt')
+                            else:
+                                assert m['source']==sha(Path('src/stddn/axis_v22.py'))
                             if name!=PHASE:
                                 ref=base/'release.pt' if name=='phaseiso' else base.parent/'late/transitions.pt'
                                 assert m['bank']==sha(ref)
