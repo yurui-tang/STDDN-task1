@@ -99,29 +99,66 @@ def fit(net,d,root,seed,mode,data,banks,extra):
         torch.nn.utils.clip_grad_norm_(m.parameters(),2.);opt.step()
         if j%1000==0 or j==5999: logs.append([j,float(loss.detach())])
     m.requires_grad_(False)
-    inp=x[:512]*xs+xm
+    # Fuse the two affine transformations out of place, in double precision.
+    # A constant final bias cancels between anchors. Keep both FP32 checks.
+    from copy import deepcopy
+    raw=x[:512]*xs+xm
     expected=((m(x[:512])@rot.T)*ys)@wh.T
-    m[0].weight.div_(xs);m[0].bias.sub_(m[0].weight@xm)
-    m[-1].weight.copy_((rot@m[-1].weight)*ys[:,None]);m[-1].bias.zero_()
-    m[-1]=project(wh,m[-1]); actual=m(inp)
+    frozen=deepcopy(m).cpu().double()
+    cv=lambda t:t.detach().cpu().double()
+    first,last=frozen[0],frozen[-1]
+    first.weight.div_(cv(xs));first.bias.sub_(first.weight@cv(xm))
+    last.weight.copy_((cv(rot)@last.weight)*cv(ys)[:,None]);last.bias.zero_()
+    frozen[-1]=project(cv(wh),last)
+    independent=((deepcopy(m).cpu().double()(cv(x[:512]))@cv(rot).T)*cv(ys))@cv(wh).T
+    double_check=frozen(cv(raw)).diff(dim=1)-independent.diff(dim=1)
+    m=frozen.float().cuda().eval()
+    actual=m(raw)
+    delta=(actual.diff(dim=1)-expected.diff(dim=1)).abs().max().item()
+    print('FOLD_CHECK',d,mode,seed,'fp64',double_check.abs().max().item(),'fp32',delta,flush=True)
     torch.testing.assert_close(actual[:,1]-actual[:,0],expected[:,1]-expected[:,0],rtol=.0003,atol=.00003)
+    torch.testing.assert_close(actual.diff(dim=1).double().cpu(),independent.diff(dim=1),rtol=.0003,atol=.00003)
     torch.cuda.synchronize(); elapsed=time.perf_counter()-start
     torch.save(m.state_dict(),dest)
     meta=dict(method=mode,seed=seed,seconds=elapsed,steps=6000,pairs=len(x),history=logs,
-        base=sha(base),weight=sha(dest),spectrum=spectrum,gates=gate,**info)
+        fold_max_abs=delta,source=sha('transfer_v22.py'),base=sha(base),weight=sha(dest),spectrum=spectrum,gates=gate,**info)
     dest.with_suffix('.json').write_text(json.dumps(meta,allow_nan=False))
     print('FIT',d,mode,seed,elapsed,logs[-1],flush=True)
+
+
+def clean_bank(bank,steps,cutoff=1000.):
+    # Training only. Remove the whole history/pair and split affected runs;
+    # never connect the last clean point before a failed history to the next.
+    x,lag,z,uh,um,ph,pm=bank
+    assert len(x)*steps==len(z) and len(x)==len(lag) and lag[0]==0
+    def keep(a):return (a.abs()<=cutoff).flatten(1).all(1)
+    good,u,p=map(keep,(x,uh,ph))
+    idx=torch.arange(len(x))
+    bad=torch.where(~good,idx,-1).cummax(0).values
+    safe_lag=torch.minimum(lag,(idx-bad-1).clamp_min(0))
+    assert (safe_lag<=lag).all() and (safe_lag[good]>=0).all()
+    seq=idx[good];new=safe_lag[good]; links=new>0
+    assert ((seq[links]-seq[links.nonzero().flatten()-1])==1).all()
+    dropped=[int((~v).sum()) for v in (good,u,p)]
+    clean=(x[good],new,z.reshape(len(x),steps,-1)[good].flatten(0,1),uh[u],um[u],ph[p],pm[p])
+    audit=dict(raw=[len(x),len(uh),len(ph)],removed=dropped,maximum=[float(v.abs().max()) for v in (x,uh,ph)],
+               cutoff=cutoff,removed_gates=steps*dropped[0],new_starts=int(((new==0)&(lag[good]>0)).sum()))
+    return clean,audit
 
 
 def train(model,cfg,d,root,split):
     files=split['train']; assert not set(files).intersection(split['valid'])
     net=model.diffusion.net
-    start=time.perf_counter(); sources=[]
+    start=time.perf_counter(); sources=[]; screening=[]
     for i,file in enumerate(files):
         path=root/f'{d}_bank{i}.pt'
         if not path.exists():
             temp=collect(model,cfg,file,7300+i); torch.save(temp,path); del temp
-        sources.append(torch.load(path,weights_only=True,map_location='cpu'))
+        clean,audit=clean_bank(torch.load(path,weights_only=True,map_location='cpu'),cfg.diffusion_steps)
+        audit.update(file=file,bank=sha(str(path)))
+        sources.append(clean);screening.append(audit)
+        print('TRAIN_SCREEN',d,i,audit,flush=True)
+    (root/f'{d}_screen.json').write_text(json.dumps(screening,indent=2,allow_nan=False))
     x,lag,z,uh,um,ph,pm=(torch.cat(v).cuda() for v in zip(*sources))
     off,wh=block(net)
     assert off==(0 if d=='gc' else cfg.egnn_hid_dim)

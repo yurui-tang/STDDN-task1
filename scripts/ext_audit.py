@@ -57,13 +57,20 @@ def costs(root,out):
 
 
 def measured(root,out):
-    raw=[]; stats=[]; mem=[]; weights=[]; provenance=[]
+    raw=[]; stats=[]; mem=[]; weights=[]; provenance=[]; serial=[]
     for d in DATASETS:
         work=root/'run'/d/'final'
         for p in PROTOCOLS:
             timings={k:[] for k in FULL}
             digest=None
-            memory=get(work/f'memory_{p}.json');assert set(memory)==MEM
+            prior=get(work/f'memory_{p}.json');assert set(prior)==MEM
+            memory={}
+            for k,record in sorted(prior.items()):
+                serial.append(dict(dataset=d,protocol=p,method=k,**record))
+                single=get(work.parent/'isolated'/p/k/f'memory_{p}.json')
+                assert set(single)=={k} and single[k]['calls']==record['calls']
+                memory[k]=single[k]
+            assert len({v['base'] for v in memory.values()})==1, (d,p,memory)
             for k,v in sorted(memory.items()):
                 assert v['reserved']>=v['peak']>=v['resident']>=v['base']
                 mem.append(dict(dataset=d,protocol=p,method=k,**v,peak_mib=v['peak']/2**20,extra_mib=(v['peak']-v['base'])/2**20))
@@ -102,7 +109,7 @@ def measured(root,out):
                     live_wins=sum(b<a for a,b in zip(timings['live'],ts)),fused_wins=sum(b<a for a,b in zip(timings['fused'],ts)),
                     calls=metric['calls'],steps=metric['steps'],mm=metric['drift']*1000,peak_mm=metric['peak_mm']))
     assert len(raw)==1600 and len(weights)==240 and len(stats)==160 and len(mem)==64
-    for table,rr in [('samples',raw),('timing',stats),('memory',mem),('quality',weights),('conditions',provenance)]: write(out/(table+'.csv'),rr)
+    for table,rr in [('memory_sequential_diagnostic',serial),('samples',raw),('timing',stats),('memory',mem),('quality',weights),('conditions',provenance)]: write(out/(table+'.csv'),rr)
     summary=[]
     for k in sorted(FULL):
         z=[a for a in stats if a['method']==k]; assert len(z)==8
@@ -143,16 +150,27 @@ def transfer(root,out):
             m=get(src); assert m['weight']==bank['teacher']==sha(root/f'inputs/sp/{d}_multi300.pt')
             assert m['source'] not in bank['files'] and m['val']==sha(root/'inputs/sp'/m['source'])
             assert m['shape'][0]==m['stop'] and m['seed']==seed
+            assert m['steps']=={'gc':10,'ucy':50}[d]
+            assert set(m['runs'])=={'live','phase','pool'} and list(m['runs'])==m['order']
+            for source,code in m['sources'].items():
+                options=[root/'inputs/sp'/source]
+                if source=='transfer_v22.py':options.append(Path('src/transfer')/source)
+                assert code in [sha(v) for v in options if v.is_file()],source
             with np.load(src.with_suffix('.npz')) as f:
                 for k,a in m['runs'].items():
                     dev=np.linalg.norm(f[k]-f['live'],axis=-1)*1000
                     assert len(dev)==a['n'] and np.isfinite(dev).all()
                     np.testing.assert_allclose(dev.mean(),a['mm'],rtol=1e-5)
+                    mask=f[k+'_mask']&f['live_mask']
+                    np.testing.assert_allclose([dev.max(),np.quantile(dev,.99),dev[mask].mean(),mask.mean(),m['runs']['live']['seconds']/a['seconds']],
+                        [a['max_mm'],a['p99'],a['common_mm'],a['coverage'],a['speed']],rtol=1e-5)
+                    assert (f[k+'_mask']!=f['live_mask']).sum()==a['mask_diff']
                     assert a['calls']==(m['stop']-m['start'] if k=='live' else (m['stop']-m['start']+7)//8)
                     data.append(dict(dataset=d,seed=seed,method=k,steps=m['steps'],frames=m['stop']-m['start'],**a))
                     if k!='live':
                         c=get(root/f'spout/{d}_{k}_{seed}.json')
                         assert sha(root/f'spout/{d}_{k}_{seed}.pt')==c['weight'] and c['steps']==6000
+                        assert c['base']==sha(root/f'inputs/sp/{d}_t.pt') and c['pairs']==262144
                         fits.append(dict(dataset=d,seed=seed,method=k,teacher=bank['teacher'],pairs=c['pairs'],steps=c['steps'],seconds=c['seconds'],support=c['population']))
     assert len(data)==18 and len(fits)==12
     write(out/'spdiff.csv',data);write(out/'spdiff_fit.csv',fits)
