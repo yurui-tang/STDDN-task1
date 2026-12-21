@@ -17,6 +17,6 @@ cp "$src/scripts/"extend_*.sh "$src/scripts/prepare_sp_ext.py" "$base/v22ext/"
 mkdir -p "$base/v22ext/code/dataset_built"
 cd "$base/v22ext"
 ( export TASK1_HOME="$base"; source code/env_task1.sh; python build_missing_cache.py gc ucy eth hotel )
-for stage in fit dd bench sp replay scratch route; do
+for stage in fit dd bench sp replay scratch route clean factor; do
   bash "extend_$stage.sh" >"$stage.log" 2>&1 || { tail -c 1200 "$stage.log"; exit 1; }
 done
