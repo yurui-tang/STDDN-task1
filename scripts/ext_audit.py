@@ -78,6 +78,10 @@ def measured(root,out):
                 for rep in range(5 if seed==1901 else 1):
                     j=get(work/f'paired_{p}_{seed}'/f'{d}_{rep}.json');m=j['meta']; opts=m['settings']
                     assert (opts['d'],opts['seed'],opts['rep'],opts['protocol'])==(d,seed,rep,p)
+                    for name,version in m['source'].items():
+                        code=root/'inputs/code'/name
+                        if not code.is_file():code=Path('src/stddn')/name
+                        assert code.is_file() and sha(code)==version, (name,version)
                     assert m['checkpoint']==sha(root/'inputs/code/experiments'/f'{d}_10/train/best_model.pth')
                     if digest is None: digest=m['digest']
                     assert digest==m['digest'] and '3090' in m['gpu'] and m['dtype']=='torch.float32'
@@ -141,10 +145,19 @@ def measured(root,out):
 
 
 def transfer(root,out):
-    data=[];fits=[]
+    data=[];fits=[];screens=[]
     for d in DATASETS[:2]:
         bank=get(root/'spout'/f'{d}_bank.json')
         assert all(sha(root/'inputs/sp'/k)==v for k,v in bank['files'].items())
+        checks=get(root/f'spout/{d}_screen.json');assert len(checks)==3
+        for i,record in enumerate(checks):
+            assert record['bank']==sha(root/f'spout/{d}_bank{i}.pt')
+            assert record['file'] in bank['files'] and record['cutoff']==1000.
+            assert record['removed_gates']==record['removed'][0]*(10 if d=='gc' else 50)
+            for label,a,b,v in zip(['history','uniform','handoff'],record['raw'],record['removed'],record['maximum']):
+                assert 0<=b<a and bool(b)==bool(v>1000)
+                screens.append(dict(dataset=d,clip=i,bank=label,n=a,removed=b,retained=a-b,maximum=v,cutoff=record['cutoff']))
+        assert sum(r['raw'][0] for r in checks)==bank['counts'][0]
         for seed in SEEDS:
             src=root/f'spout/{d}_test_{seed}.json'
             m=get(src); assert m['weight']==bank['teacher']==sha(root/f'inputs/sp/{d}_multi300.pt')
@@ -173,7 +186,7 @@ def transfer(root,out):
                         assert c['base']==sha(root/f'inputs/sp/{d}_t.pt') and c['pairs']==262144
                         fits.append(dict(dataset=d,seed=seed,method=k,teacher=bank['teacher'],pairs=c['pairs'],steps=c['steps'],seconds=c['seconds'],support=c['population']))
     assert len(data)==18 and len(fits)==12
-    write(out/'spdiff.csv',data);write(out/'spdiff_fit.csv',fits)
+    write(out/'training_screen.csv',screens);write(out/'spdiff.csv',data);write(out/'spdiff_fit.csv',fits)
     print('SPDiff',len(data),len(fits))
 
 

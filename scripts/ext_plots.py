@@ -49,7 +49,7 @@ def timing():
         for ax,metric in zip(axs,('live_x','mm')):
             ax.plot(x,a.loc[keys,metric],color=C[index],marker=['s','^','o'][index],markersize=4.5,label=name,mec='white',mew=.5)
             ax.set_xticks(x,k);ax.set_xlabel('Refresh interval (frames)')
-    axs[0].set_ylabel('Speedup vs. framewise reference (×)');axs[0].axhline(1,linestyle=':',color='#87929b',lw=.8)
+    axs[0].set_ylabel('Speedup vs. framewise reference (脳)');axs[0].axhline(1,linestyle=':',color='#87929b',lw=.8)
     axs[1].set_ylabel('Mean displacement (mm)');axs[1].set_yscale('log');axs[1].axhline(1,ls=':',color='#87929b',lw=.8)
     frame(axs[0],'a   End-to-end speed');frame(axs[1],'b   Rollout fidelity')
     f.legend(*axs[0].get_legend_handles_labels(),ncol=3,loc='lower center',bbox_to_anchor=(.5,-.21));fig('02_Refresh_frontier')
@@ -67,7 +67,7 @@ def timing():
         a=cells[cells.method==m].groupby('dataset').mean(numeric_only=True)
         b=cells[cells.method=='live'].groupby('dataset').mean(numeric_only=True)
         axs[1].bar(x+(j-.5)*.35,(b.ms/a.ms)[order],.315,label=name,color=C[4 if j==0 else 2])
-    frame(axs[1],'b   Sources of acceleration');axs[1].set_xticks(x,[d.upper() for d in order]);axs[1].set_ylabel('Speedup vs. framewise reference (×)')
+    frame(axs[1],'b   Sources of acceleration');axs[1].set_xticks(x,[d.upper() for d in order]);axs[1].set_ylabel('Speedup vs. framewise reference (脳)')
     for ax in axs:ax.legend(loc='upper center',bbox_to_anchor=(.5,-.14),ncol=3,fontsize=7,columnspacing=1.05,handlelength=1)
     fig('03_Teacher_weights')
 
@@ -85,10 +85,40 @@ def spdiff():
     axs[0].axhline(1,c='#424b55',ls='--',lw=.85)
     for ax in axs:ax.set_xticks([0,1],['GC','UCY'])
     frame(axs[0],'a   SPDiff pilot weights: speed');frame(axs[1],'b   SPDiff pilot weights: fidelity')
-    axs[0].set_ylabel('Paired speedup vs. batched reference (×)');axs[1].set_ylabel('Mean displacement (mm)')
+    axs[0].set_ylabel('Paired speedup vs. batched reference (脳)');axs[1].set_ylabel('Mean displacement (mm)')
     f.legend(*axs[0].get_legend_handles_labels(),ncol=2,loc='lower center',bbox_to_anchor=(.5,-.16));fig('04_SPDiff_transfer')
 
 
+def component():
+    a=read('factor_summary').set_index('dataset'); order=['gc','ucy','eth','hotel']
+    f,axs=plt.subplots(1,2,figsize=(7.05,2.65));f.subplots_adjust(wspace=.41)
+    ax=axs[0]; x=np.arange(4)
+    for i,(key,name) in enumerate([('plainiso','Neither'),('axis','Response'),('phaseiso','Handoff'),('phase','Both (V22)')]):
+        col=C[[4,0,1,2][i]]
+        ax.bar(x+(i-1.5)*.205,a.loc[order,key],.187,label=name,color=col)
+    ax.set_xticks(x,[d.upper() for d in order]);ax.set_ylabel('Mean displacement (mm)')
+    frame(ax,'a   Two-factor ablation');ax.legend(loc='upper center',bbox_to_anchor=(.5,-.13),ncol=2,handlelength=1.15,columnspacing=1.15,fontsize=7.4)
+    ax=axs[1];b=read('after_injection');age=['1-8','9-32','33+']
+    for i,(key,name) in enumerate([('pool','Uniform'),('dd-delta-8','Adjacent DD'),('phase-delta-8','V22')]):
+        v=b.groupby('age')[key].mean()[age]
+        ax.plot(np.arange(3),v,label=name,color=C[i],marker=['s','^','o'][i],ms=5,mec='white',mew=.55)
+    ax.set_ylabel('Common-point displacement (mm)');ax.set_xticks(np.arange(3),['1–8','9–32','33+']);ax.set_ylim(bottom=0)
+    ax.set_xlabel('Frames since last observation write');frame(ax,'b   Drift after handoff')
+    ax.legend(loc='upper center',bbox_to_anchor=(.5,-.30),ncol=3,handlelength=1.2,columnspacing=1.02,fontsize=7.25)
+    fig('05_Ablation_and_handoff')
+
+
+def deployment():
+    a=read('routing').groupby('dataset').mean(numeric_only=True);order=['gc','ucy','eth','hotel']
+    f,axs=plt.subplots(1,2,figsize=(7.05,2.6));f.subplots_adjust(wspace=.4)
+    for ax,k,title in zip(axs,['ms','mm'],['a   Runtime per rollout','b   Displacement from reference']):
+        for i,(key,name) in enumerate([('fused','Exact history'),('phase','V22'),('selected','Train-selected')]):
+            ax.bar(np.arange(4)+(i-1)*.245,a.loc[order,key+'_'+k],.226,color=C[[4,2,0][i]],label=name)
+        ax.set_xticks(np.arange(4),[d.upper() for d in order]);frame(ax,title)
+    axs[0].set_ylabel('Elapsed time (ms)');axs[1].set_ylabel('Mean displacement (mm)')
+    f.legend(*axs[0].get_legend_handles_labels(),ncol=3,loc='lower center',bbox_to_anchor=(.5,-.165));fig('06_Deployment_tradeoff')
+
+
 if __name__=='__main__':
-    for name in sys.argv[3:] or ['behavior','timing','spdiff']:
-        {'behavior':behavior,'timing':timing,'spdiff':spdiff}[name]()
+    for name in sys.argv[3:] or ['behavior','timing','spdiff','component','deployment']:
+        {'behavior':behavior,'timing':timing,'spdiff':spdiff,'component':component,'deployment':deployment}[name]()
