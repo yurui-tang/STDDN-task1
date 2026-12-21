@@ -163,7 +163,7 @@ def bench(args):
     tr.injection = args.protocol
     cfg, net = prepare(tr)
     methods = args.methods or BASE
-    names = set(m.split("-")[0] for m in methods) - {"live", "old", "features_8"}
+    names = set(m.split("-")[0] for m in methods) - {"live", "old", "features_8", "hold", "fused"}
     weights = {
         key: str(
             f"records/{args.d}_830.pt"
