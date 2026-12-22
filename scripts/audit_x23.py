@@ -39,6 +39,7 @@ def check(root, data):
         prior = tuple(np.array(prior).T)
         clocks = {}
         for k in (1, 2, 4, 8):
+            last_refresh = -k
             count = 0
             for i, ped in enumerate(fs[:-1]):
                 if not i or ped != fs[i - 1] or i - last_refresh >= k:

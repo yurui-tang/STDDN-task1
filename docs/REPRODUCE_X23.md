@@ -31,3 +31,26 @@ python "$base/scripts/check_x23.py" run check --traces
 `x23_core.py` 仅载入核验过的原作者类与网格函数，权重按 `weights_only=True` 严格加载；不执行上游训练入口。实验中工作区通过 `git archive` 准备；保留工作区中实际执行的脚本版本，跨操作系统换行会影响文件指纹。`pilot.json` 中的单帧图回放计时仅用于初筛，不能和整段加速相乘。
 
 `timing.csv` 记录预热与正式计时，`graph_setup_seconds.csv` 记录各组图的初始化、三次预执行与捕获开销，复用已生成的图后才开始稳态计时。历史库构建时间按教师计一次，`fit.csv` 中相同 `bank_s` 不可逐行求和。完整测试覆盖 8 个网络-场景组合；不把五个进程和三个训练种子视作新的独立场景。
+
+## 可选的按需刷新追加研究
+
+对应 [X23_R_PROTOCOL.md](X23_R_PROTOCOL.md)。与主实验共用工作区、48 份学生权重和 8 个教师，完成主试验后再执行 `for i in 0 1 2 3 4; do python x23_guard.py "$i"; done`。`5`/`15` 指试算分歧累计阈值，单位厘米。`even5`、`even15` 是不可上线的离线对照，不计速度。复核时，从 Git 根目录：
+
+```bash
+python scripts/check_x23_guard.py docs/measured_results/x23/raw outputs/x23-check
+python scripts/compare_x23.py outputs/x23-check
+```
+
+个人桌面包解压后可从解压目录运行：
+
+```bash
+python scripts/check_x23.py run recheck --traces
+python scripts/compare_x23.py recheck
+python scripts/check_x23_guard.py run recheck --traces
+# 原始数据路径换成上游解包目录下的 Datasets，用于核对名单、坐标及每步反馈
+python scripts/audit_x23.py run /path/to/Datasets
+```
+
+`bench.log` 属于未产生正式计时的首轮失败日志（预热占位索引越界），`replay.log` 才是修复并将完整对照剥离缓存写入后的整批输出。`guard.log` 是另一次补充试验。论文中的速度分别使用各批自己的逐帧参照。
+
+桌面包根目录下为实际执行的 `x23_*.py` 原件；仓库的 `src/transfer` 版本仅去掉未使用的初始化变量并显式标明图回放的保留引用。

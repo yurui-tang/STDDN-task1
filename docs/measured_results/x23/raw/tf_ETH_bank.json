@@ -1,0 +1,33 @@
+{
+ "key": "tf_ETH",
+ "info": {
+  "clip": "528de4ea4c410576d1b838e6a2d547fc503f641c76dc9dde7163c3f52e90dcf1",
+  "count": 950,
+  "num_ids": 188,
+  "crossing_excluded": 12
+ },
+ "seconds": 5.795243038795888,
+ "teacher": "73b312730182fbc16635fb49958adbfa7c3fabefdf079d36cf2241eabf8b18d6",
+ "sizes": [
+  [
+   12681,
+   12
+  ],
+  [
+   12681,
+   128
+  ],
+  [
+   12681,
+   128
+  ],
+  [
+   27337,
+   2
+  ],
+  [
+   13764,
+   2
+  ]
+ ]
+}

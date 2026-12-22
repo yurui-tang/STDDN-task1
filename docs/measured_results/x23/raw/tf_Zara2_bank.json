@@ -1,0 +1,33 @@
+{
+ "key": "tf_Zara2",
+ "info": {
+  "clip": "8acf80db7b2f09c39613ad463b4eed4a8666c0730e53492cbe97bf8ee708f73d",
+  "count": 610,
+  "num_ids": 108,
+  "crossing_excluded": 11
+ },
+ "seconds": 4.077630038373172,
+ "teacher": "ffb19bd317be3ab7ab9e339ac55db96762680f0a2fc247b1decb03dab81a96dd",
+ "sizes": [
+  [
+   11736,
+   12
+  ],
+  [
+   11736,
+   128
+  ],
+  [
+   11736,
+   128
+  ],
+  [
+   24013,
+   2
+  ],
+  [
+   11983,
+   2
+  ]
+ ]
+}

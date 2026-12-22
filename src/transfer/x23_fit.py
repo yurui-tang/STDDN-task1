@@ -30,7 +30,6 @@ def bank(net, fs):
     offset = 0
     # Teacher paths: recorded inputs, autoregressive, and periodic teacher restarts.
     for restart in (1, 0, 12):
-        h0 = None
         previous = None
         age = 0
         for t, ((ids, obs), (nxt, obs2)) in enumerate(zip(fs, fs[1:])):

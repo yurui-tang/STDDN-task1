@@ -268,7 +268,9 @@ def pilot():
                     fun()
                 g = torch.cuda.CUDAGraph()
                 with torch.cuda.graph(g):
-                    y = fun()
+                    _graph_output = (
+                        fun()
+                    )  # Retain captured output storage through replay.
                 for _ in range(15):
                     g.replay()
                 start = sync()
@@ -295,4 +297,3 @@ def pilot():
 if __name__ == "__main__":
     init()
     pilot()
-

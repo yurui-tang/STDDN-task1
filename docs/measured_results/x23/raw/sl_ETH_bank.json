@@ -1,0 +1,33 @@
+{
+ "key": "sl_ETH",
+ "info": {
+  "clip": "528de4ea4c410576d1b838e6a2d547fc503f641c76dc9dde7163c3f52e90dcf1",
+  "count": 950,
+  "num_ids": 188,
+  "crossing_excluded": 12
+ },
+ "seconds": 3.5130428103730083,
+ "teacher": "4b01a2fb7ffa40e8b54745642c3d38182c3c4dafb064a2b5e9a2f055f30caec3",
+ "sizes": [
+  [
+   12681,
+   4
+  ],
+  [
+   12681,
+   62
+  ],
+  [
+   12681,
+   32
+  ],
+  [
+   27337,
+   2
+  ],
+  [
+   13764,
+   2
+  ]
+ ]
+}
