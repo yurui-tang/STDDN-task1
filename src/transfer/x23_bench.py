@@ -68,7 +68,9 @@ class Engine:
     def step(self, n, op):
         x = self.state[:n]
         net = self.net
-        if op in ("full", "fresh"):
+        if op == "live":
+            z = net.encode(x)
+        elif op in ("full", "fresh"):
             z = net.encode(x)
             self.anchor[:n].copy_(z)
             if op == "fresh":
@@ -83,11 +85,11 @@ class Engine:
 
     def capture(self):
         # Graphs see real active N, not 27 queries for empty slots. All arms use same transition.
-        for op in ("full", "fresh", "delta", "hold"):
+        for op in ("live", "full", "fresh", "delta", "hold"):
             start = sync()
             for n in self.sizes:
                 self.state.zero_()
-                self.indices.fill_(27)
+                self.indices.fill_(n)
                 self.obs.zero_()
                 for _ in range(3):
                     self.step(n, op)
@@ -104,7 +106,11 @@ class Engine:
         calls = 0
         for n, changed, ix, obs, record in self.transitions:
             if changed or ticks >= k or mode == "live":
-                op = "full" if mode in ("live", "hold") else "fresh"
+                op = (
+                    "live"
+                    if mode == "live"
+                    else ("full" if mode == "hold" else "fresh")
+                )
                 ticks = 0
                 calls += 1
             else:
@@ -249,4 +255,3 @@ if __name__ == "__main__":
     for a in [args.arch] if args.arch else ARCH:
         for s in [args.scene] if args.scene else SPLIT:
             bench(a, s, args.rep)
-
